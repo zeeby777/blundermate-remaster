@@ -1,0 +1,647 @@
+import { useMemo, useState } from "react";
+import type { Square } from "chess.js";
+import {
+  ArrowRight,
+  ExternalLink,
+  HelpCircle,
+  RotateCcw,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import rawPuzzles from "./data/puzzles.json";
+import type { Puzzle } from "./types/puzzle";
+import {
+  evaluateBlunderMove,
+  formatEval,
+  formatUciAsSan,
+  getDifficultySummary,
+} from "./engine/chessLogic";
+import {
+  calculateDailyRoundScore,
+  DAILY_MIN_POINTS_PER_GAME,
+  DAILY_TAPER_END_SEC,
+  getTimeAttackBonus,
+  SPEED_TIER_META,
+} from "./engine/dailySelector";
+import { soundEngine } from "./engine/sound";
+import { loadSoundPref, saveSoundPref } from "./engine/storage";
+import {
+  TIME_ATTACK_START_SEC,
+  TA_SKIP_COST_SEC,
+  useBlunderGame,
+} from "./hooks/useBlunderGame";
+import { BrandMark } from "./components/BrandMark";
+import { PuzzleBoard } from "./components/PuzzleBoard";
+import { DifficultyBadge } from "./components/DifficultyBadge";
+import { TierFlash } from "./components/TierFlash";
+import { StartOverlay } from "./components/StartOverlay";
+import { HowToPlayModal } from "./components/HowToPlayModal";
+import { DailySummaryModal } from "./components/DailySummaryModal";
+import { TimeAttackSummaryModal } from "./components/TimeAttackSummaryModal";
+
+const ALL_PUZZLES = rawPuzzles as Puzzle[];
+
+export default function App() {
+  const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    const pref = loadSoundPref();
+    soundEngine.setEnabled(pref);
+    return pref;
+  });
+
+  const game = useBlunderGame(ALL_PUZZLES, howToPlayOpen);
+
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    soundEngine.setEnabled(next);
+    saveSoundPref(next);
+  };
+
+  const { activePuzzle } = game;
+  const isBoardInteractive =
+    (game.mode === "daily" && game.dailyPhase === "playing") ||
+    (game.mode === "time-attack" && game.taPhase === "playing");
+  const isReadyGate =
+    (game.mode === "daily" && game.dailyPhase === "ready") ||
+    (game.mode === "time-attack" && game.taPhase === "ready");
+
+  const currentDailyRound = game.dailyRounds[game.dailyRoundIdx];
+  const currentDailyResult = game.dailyResults[game.dailyRoundIdx];
+  const dailyTotalEarned = game.dailyResults.reduce(
+    (sum, r) => sum + (r?.points ?? 0),
+    0
+  );
+
+  // Live potential points for active Daily round
+  const liveDailyScore = calculateDailyRoundScore(
+    game.dailyPhase === "round_end" && currentDailyResult
+      ? currentDailyResult.timeUsedSec
+      : game.clockSec,
+    currentDailyRound.maxPoints
+  );
+
+  const dailyClockDisplayed =
+    game.dailyPhase === "round_end" && currentDailyResult
+      ? currentDailyResult.timeUsedSec
+      : game.clockSec;
+
+  const progressPct =
+    game.mode === "daily"
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            ((liveDailyScore.points - DAILY_MIN_POINTS_PER_GAME) /
+              Math.max(1, currentDailyRound.maxPoints - DAILY_MIN_POINTS_PER_GAME)) *
+              100
+          )
+        )
+      : Math.max(
+          0,
+          Math.min(
+            100,
+            (game.clockSec / Math.max(TIME_ATTACK_START_SEC, game.clockSec)) * 100
+          )
+        );
+
+  const isUrgent =
+    game.mode === "time-attack" && isBoardInteractive && game.clockSec <= 5;
+  const isWarning =
+    game.mode === "time-attack" &&
+    isBoardInteractive &&
+    game.clockSec > 5 &&
+    game.clockSec <= 10;
+
+  const avgTaSolve =
+    game.taSolveTimes.length > 0
+      ? game.taSolveTimes.reduce((a, b) => a + b, 0) / game.taSolveTimes.length
+      : null;
+
+  const showPostRound =
+    (game.mode === "daily" &&
+      game.dailyPhase === "round_end" &&
+      Boolean(currentDailyResult)) ||
+    (game.mode === "time-attack" && game.taPhase === "gameover");
+
+  const diffSummary = useMemo(
+    () => getDifficultySummary(activePuzzle),
+    [activePuzzle]
+  );
+
+  return (
+    <div className="min-h-screen bg-[#161512] text-[#ECE8DF] flex flex-col">
+      {/* Header */}
+      <header className="border-b border-[#2B2823] bg-[#1B1A16]">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <BrandMark />
+            <span className="hidden sm:inline font-semibold tracking-tight text-base text-[#ECE8DF]">
+              BLUNDERMATE
+            </span>
+          </div>
+
+          <nav className="flex items-center rounded bg-[#161512] p-0.5 border border-[#2D2A25]">
+            <button
+              onClick={() => game.switchMode("daily")}
+              className={`rounded px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-xs sm:text-sm font-medium transition cursor-pointer whitespace-nowrap ${
+                game.mode === "daily"
+                  ? "bg-[#2A2723] text-[#ECE8DF]"
+                  : "text-[#9C968B] hover:text-[#ECE8DF]"
+              }`}
+            >
+              Daily 5
+              <span className="hidden sm:inline font-mono-num text-[#9C968B] ml-1.5">
+                {game.dailyCompleted
+                  ? `${dailyTotalEarned} pts`
+                  : `#${game.dailyNumber}`}
+              </span>
+            </button>
+            <button
+              onClick={() => game.switchMode("time-attack")}
+              className={`rounded px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-xs sm:text-sm font-medium transition cursor-pointer whitespace-nowrap ${
+                game.mode === "time-attack"
+                  ? "bg-[#2A2723] text-[#ECE8DF]"
+                  : "text-[#9C968B] hover:text-[#ECE8DF]"
+              }`}
+            >
+              Time Attack
+              {game.taRecord.bestSolved > 0 && (
+                <span className="hidden sm:inline font-mono-num text-[#9C968B] ml-1.5">
+                  PB {game.taRecord.bestSolved}
+                </span>
+              )}
+            </button>
+          </nav>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {game.mode === "daily" && game.dailyCompleted && (
+              <button
+                onClick={() => game.setDailySummaryOpen(true)}
+                className="hidden sm:inline-flex items-center rounded border border-[#2D2A25] bg-[#201E1B] hover:bg-[#2A2723] px-2.5 py-1 text-xs text-[#ECE8DF] transition cursor-pointer"
+              >
+                Summary
+              </button>
+            )}
+            <button
+              onClick={toggleSound}
+              className="rounded p-1.5 text-[#9C968B] hover:text-[#ECE8DF] hover:bg-[#2A2723] transition cursor-pointer"
+              aria-label={soundEnabled ? "Mute sound" : "Enable sound"}
+              title={soundEnabled ? "Mute sound" : "Enable sound"}
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-4 h-4" />
+              ) : (
+                <VolumeX className="w-4 h-4" />
+              )}
+            </button>
+            <button
+              onClick={() => setHowToPlayOpen(true)}
+              className="rounded p-1.5 text-[#9C968B] hover:text-[#ECE8DF] hover:bg-[#2A2723] transition cursor-pointer"
+              aria-label="Rules"
+              title="Rules"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Arena */}
+      <main className="flex-1 mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_420px] gap-5 lg:gap-8 items-start">
+        {/* Left: Board Column */}
+        <section className="flex flex-col items-center gap-2.5">
+          <div className="w-full max-w-[680px] flex items-center justify-between gap-2 px-0.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="h-3.5 w-3.5 shrink-0 rounded-xs border bg-[#EEEED2] border-[#B8B4A6]" />
+              <span className="text-xs sm:text-base font-medium text-[#ECE8DF] truncate">
+                <span className="hidden sm:inline">White to blunder Mate in 1</span>
+                <span className="sm:hidden">White · Blunder M1</span>
+              </span>
+              {activePuzzle.inCheck && (
+                <span className="shrink-0 rounded bg-[#D94A3D]/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#E5786E]">
+                  Check
+                </span>
+              )}
+            </div>
+
+            <DifficultyBadge
+              tier={activePuzzle.difficultyTier}
+              rating={activePuzzle.difficultyRating}
+            />
+          </div>
+
+          {/* Board + Start Overlay + Krillion-style Tier Flash */}
+          <div className="relative w-full max-w-[680px]">
+            <PuzzleBoard
+              puzzleKey={`${activePuzzle.id}-${game.puzzleNonce}`}
+              fen={game.boardView.fen}
+              orientation="white"
+              interactive={isBoardInteractive}
+              dimmed={isReadyGate}
+              shakeKey={game.shakeKey}
+              highlightSquares={game.boardView.highlights}
+              arrows={game.boardView.arrows}
+              onAttemptMove={game.attemptMove}
+            />
+
+            <TierFlash flash={game.tierFlash} />
+
+            {isReadyGate && (
+              <StartOverlay
+                mode={game.mode}
+                dailyNumber={game.dailyNumber}
+                roundIdx={game.dailyRoundIdx}
+                onStart={() =>
+                  game.mode === "daily"
+                    ? game.startDailyRound(game.dailyRoundIdx)
+                    : game.startTimeAttack()
+                }
+                onSwitchMode={game.switchMode}
+                onOpenRules={() => setHowToPlayOpen(true)}
+              />
+            )}
+          </div>
+
+          {/* One-line Feedback Strip */}
+          <div className="w-full max-w-[680px] min-h-[24px] flex items-center justify-between gap-2 text-xs sm:text-sm px-0.5">
+            {game.feedback ? (
+              <span
+                className={
+                  game.feedback.tone === "good"
+                    ? "text-[#82B88C] font-medium font-mono-num"
+                    : game.feedback.tone === "bad"
+                    ? "text-[#D94A3D] font-medium"
+                    : "text-[#DFB056]"
+                }
+              >
+                {game.feedback.text}
+              </span>
+            ) : (
+              <span />
+            )}
+            <span className="font-mono-num text-[11px] text-[#666057] shrink-0">
+              #{activePuzzle.id}
+            </span>
+          </div>
+        </section>
+
+        {/* Right: Clock & Position Panel */}
+        <aside className="space-y-4">
+          {/* Block 1: Clock & Mode Controls */}
+          <div className="rounded-lg bg-[#201E1B] border border-[#2D2A25] p-4 sm:p-5 space-y-3.5">
+            <div className="flex items-baseline justify-between">
+              <div
+                className={`font-mono-num text-4xl sm:text-5xl font-semibold tracking-tight ${
+                  isUrgent
+                    ? "text-[#D94A3D]"
+                    : isWarning
+                    ? "text-[#DFB056]"
+                    : "text-[#ECE8DF]"
+                }`}
+              >
+                {(game.mode === "daily"
+                  ? dailyClockDisplayed
+                  : game.clockSec
+                ).toFixed(1)}
+                <span className="text-base sm:text-lg text-[#787268] ml-0.5">s</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {game.deltaToast && (
+                  <span
+                    key={game.deltaToast.id}
+                    className={`animate-float-delta font-mono-num text-xs font-semibold ${
+                      game.deltaToast.tone === "good"
+                        ? "text-[#82B88C]"
+                        : game.deltaToast.tone === "bad"
+                        ? "text-[#D94A3D]"
+                        : "text-[#DFB056]"
+                    }`}
+                  >
+                    {game.deltaToast.text}
+                  </span>
+                )}
+                {game.mode === "daily" ? (
+                  <div className="text-right">
+                    <div className="font-mono-num text-sm font-semibold text-[#ECE8DF]">
+                      +{liveDailyScore.points} pts
+                    </div>
+                    <div
+                      className={`font-mono-num text-[10px] font-semibold ${
+                        SPEED_TIER_META[liveDailyScore.tier].color
+                      }`}
+                    >
+                      {liveDailyScore.tier}
+                    </div>
+                  </div>
+                ) : (
+                  <span className="font-mono-num text-xs font-semibold text-[#82B88C]">
+                    +{getTimeAttackBonus(activePuzzle.difficultyTier)}s
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="h-1 w-full rounded-full bg-[#2D2A25] overflow-hidden">
+              <div
+                className={`h-full transition-[width,background-color] duration-150 ${
+                  game.mode === "daily"
+                    ? SPEED_TIER_META[liveDailyScore.tier].bar
+                    : isUrgent
+                    ? "bg-[#D94A3D]"
+                    : isWarning
+                    ? "bg-[#DFB056]"
+                    : "bg-[#6D914E]"
+                }`}
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+
+            {game.mode === "daily" ? (
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center justify-between text-xs text-[#9C968B]">
+                  <span>
+                    Daily #{game.dailyNumber} ·{" "}
+                    <strong className="font-mono-num text-[#ECE8DF]">
+                      {dailyTotalEarned}
+                    </strong>
+                    /1,000
+                  </span>
+                  <span className="font-mono-num text-[11px]">
+                    {dailyClockDisplayed >= DAILY_TAPER_END_SEC
+                      ? `${DAILY_MIN_POINTS_PER_GAME} pt floor`
+                      : `${game.dailyStreak}d streak`}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-5 gap-1.5">
+                  {game.dailyRounds.map((cfg, idx) => {
+                    const res = game.dailyResults[idx];
+                    const isCurrent = idx === game.dailyRoundIdx;
+                    const canInspect = game.dailyCompleted || Boolean(res);
+                    const tierMeta = res ? SPEED_TIER_META[res.tier] : null;
+                    return (
+                      <button
+                        key={cfg.puzzle.id}
+                        disabled={!canInspect && !isCurrent}
+                        onClick={() => game.inspectDailyRound(idx)}
+                        className={`rounded py-2 text-center border text-xs transition ${
+                          isCurrent
+                            ? "border-[#ECE8DF]/45 bg-[#2A2723] text-[#ECE8DF]"
+                            : tierMeta
+                            ? `${tierMeta.border} ${tierMeta.bg} ${tierMeta.color} cursor-pointer`
+                            : "border-[#2D2A25] bg-[#161512] text-[#5E5951]"
+                        }`}
+                      >
+                        <div className="font-mono-num text-[10px] text-[#9C968B]">
+                          #{idx + 1}
+                        </div>
+                        <div className="font-mono-num text-[11px] font-semibold mt-0.5">
+                          {res ? `+${res.points}` : isCurrent ? "•" : "—"}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {game.dailyPhase === "round_end" && (
+                  <div className="pt-1">
+                    {!game.dailyCompleted && game.dailyRoundIdx < 4 ? (
+                      <button
+                        onClick={() =>
+                          game.startDailyRound(game.dailyRoundIdx + 1)
+                        }
+                        className="w-full inline-flex items-center justify-center gap-2 rounded bg-[#6D914E] hover:bg-[#7AA058] border-b-2 border-[#4B6634] active:border-b-0 active:translate-y-[1px] text-white font-semibold py-3 px-4 text-sm transition cursor-pointer"
+                      >
+                        <span>Next Position</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    ) : game.dailyCompleted ? (
+                      <button
+                        onClick={() => game.setDailySummaryOpen(true)}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded border border-[#302D28] bg-[#2A2723] hover:bg-[#332F2A] text-[#ECE8DF] font-semibold py-2.5 px-4 text-sm transition cursor-pointer"
+                      >
+                        <Trophy className="w-4 h-4 text-[#DFB056]" />
+                        <span>View Daily Summary</span>
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-3 text-[#9C968B]">
+                  <span>
+                    Solved{" "}
+                    <strong className="font-mono-num text-[#ECE8DF]">
+                      {game.taSolvedCount}
+                    </strong>
+                  </span>
+                  <span>
+                    Score{" "}
+                    <strong className="font-mono-num text-[#ECE8DF]">
+                      {game.taScore}
+                    </strong>
+                  </span>
+                  {avgTaSolve !== null && (
+                    <span>
+                      Avg{" "}
+                      <strong className="font-mono-num text-[#ECE8DF]">
+                        {avgTaSolve.toFixed(1)}s
+                      </strong>
+                    </span>
+                  )}
+                </div>
+
+                {game.taPhase === "playing" ? (
+                  <button
+                    onClick={game.skipTimeAttack}
+                    className="rounded border border-[#302D28] bg-[#2A2723] hover:bg-[#332F2A] px-3 py-1.5 text-xs sm:text-sm text-[#ECE8DF] transition cursor-pointer"
+                  >
+                    Skip <span className="font-mono-num text-[#DFB056]">-{TA_SKIP_COST_SEC}s</span>
+                  </button>
+                ) : game.taPhase === "gameover" ? (
+                  <button
+                    onClick={game.startTimeAttack}
+                    className="inline-flex items-center gap-1.5 rounded bg-[#6D914E] hover:bg-[#7AA058] border-b-2 border-[#4B6634] px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Retry
+                  </button>
+                ) : null}
+              </div>
+            )}
+          </div>
+
+          {/* Time Attack last solve note */}
+          {game.mode === "time-attack" &&
+            game.taLastFeedback &&
+            game.taPhase === "playing" && (
+              <div className="rounded-lg bg-[#201E1B] border border-[#2D2A25] px-3.5 py-2 flex items-center justify-between text-xs">
+                <span className="text-[#9C968B]">
+                  Last:{" "}
+                  <span className="font-mono-num text-[#ECE8DF]">
+                    {game.taLastFeedback.san}?? → {game.taLastFeedback.mateSan}
+                  </span>
+                </span>
+                <span className="font-mono-num font-medium text-[#82B88C]">
+                  +{game.taLastFeedback.bonus}s
+                </span>
+              </div>
+            )}
+
+          {/* Block 2: Position Metadata & Post-Round Review */}
+          <div className="rounded-lg bg-[#201E1B] border border-[#2D2A25] p-4 sm:p-5 space-y-3 text-xs sm:text-sm">
+            <div className="flex items-center justify-between text-[#9C968B]">
+              <span>
+                Lichess avg{" "}
+                <strong className="font-mono-num text-[#ECE8DF]">
+                  {activePuzzle.averageLichessElo}
+                </strong>
+              </span>
+              <span>
+                Eval{" "}
+                <strong className="font-mono-num text-[#ECE8DF]">
+                  {formatEval(activePuzzle.eval)}
+                </strong>
+              </span>
+              <span>
+                <strong className="font-mono-num text-[#ECE8DF]">
+                  {showPostRound
+                    ? `${diffSummary.losingMovesCount}/${diffSummary.legalMovesCount}`
+                    : diffSummary.legalMovesCount}
+                </strong>{" "}
+                {showPostRound ? "lose" : "legal"}
+              </span>
+            </div>
+
+            {showPostRound && (
+              <div className="pt-3 border-t border-[#2D2A25] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[#9C968B]">
+                    Motif:{" "}
+                    <strong className="text-[#ECE8DF]">
+                      {diffSummary.mechanism}
+                    </strong>
+                  </span>
+
+                  <div className="inline-flex rounded bg-[#161512] p-0.5 border border-[#2D2A25] text-[11px]">
+                    {(["original", "blunder", "mate"] as const).map((step) => (
+                      <button
+                        key={step}
+                        onClick={() => {
+                          game.setInspectStep(step);
+                          const pUci =
+                            game.mode === "daily" &&
+                            currentDailyResult?.playedMoveUci
+                              ? currentDailyResult.playedMoveUci
+                              : activePuzzle.bestHintMove;
+                          const mUci =
+                            game.mode === "daily" &&
+                            currentDailyResult?.mateMoveUci
+                              ? currentDailyResult.mateMoveUci
+                              : activePuzzle.bestHintMate;
+                          game.showSequenceOnBoard(activePuzzle, pUci, mUci, step);
+                        }}
+                        className={`px-2 py-0.5 rounded capitalize transition cursor-pointer ${
+                          game.inspectStep === step
+                            ? "bg-[#2A2723] text-[#ECE8DF] font-medium"
+                            : "text-[#9C968B] hover:text-[#ECE8DF]"
+                        }`}
+                      >
+                        {step}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {activePuzzle.losingMoves.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[#9C968B] mr-0.5">Blunders:</span>
+                    {activePuzzle.losingMoves.slice(0, 8).map((uci) => {
+                      const san = formatUciAsSan(activePuzzle.fen, uci);
+                      return (
+                        <button
+                          key={uci}
+                          onClick={() => {
+                            const evalRes = evaluateBlunderMove(
+                              activePuzzle.fen,
+                              uci.slice(0, 2) as Square,
+                              uci.slice(2, 4) as Square,
+                              (uci[4] as "q" | "r" | "b" | "n" | undefined) ?? "q"
+                            );
+                            if (evalRes.mateMove) {
+                              game.setInspectStep("mate");
+                              game.showSequenceOnBoard(
+                                activePuzzle,
+                                uci,
+                                evalRes.mateMove.uci,
+                                "mate"
+                              );
+                            }
+                          }}
+                          className="rounded border border-[#302D28] bg-[#161512] hover:border-[#D94A3D]/60 px-1.5 py-0.5 font-mono-num text-[11px] text-[#ECE8DF] transition cursor-pointer"
+                        >
+                          {san}??
+                        </button>
+                      );
+                    })}
+                    {activePuzzle.losingMoves.length > 8 && (
+                      <span className="text-[11px] text-[#787268]">
+                        +{activePuzzle.losingMoves.length - 8}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {activePuzzle.link && (
+                  <a
+                    href={activePuzzle.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#9C968B] hover:text-[#ECE8DF] transition"
+                  >
+                    {activePuzzle.flipped
+                      ? "Open game on Lichess (mirrored to White)"
+                      : "Open game on Lichess"}
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+      </main>
+
+      <HowToPlayModal
+        open={howToPlayOpen}
+        onClose={() => setHowToPlayOpen(false)}
+      />
+
+      <DailySummaryModal
+        open={game.dailySummaryOpen}
+        dailyNumber={game.dailyNumber}
+        dateKey={game.dateKey}
+        rounds={game.dailyRounds}
+        results={game.dailyResults}
+        streak={game.dailyStreak}
+        onClose={() => game.setDailySummaryOpen(false)}
+        onSwitchToTimeAttack={() => game.switchMode("time-attack")}
+      />
+
+      <TimeAttackSummaryModal
+        open={game.taSummaryOpen}
+        solvedCount={game.taSolvedCount}
+        score={game.taScore}
+        avgSolveSec={avgTaSolve}
+        hardestSolved={game.taHardestSolved}
+        missedPuzzle={game.taPuzzle}
+        record={game.taRecord}
+        onPlayAgain={game.startTimeAttack}
+        onClose={() => game.setTaSummaryOpen(false)}
+      />
+    </div>
+  );
+}
