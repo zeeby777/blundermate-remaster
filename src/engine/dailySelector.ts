@@ -7,7 +7,7 @@ import type {
 
 export const DAILY_TOTAL_ELO = -2800;
 export const DAILY_MIN_ELO_PER_GAME = -100;
-export const DAILY_TAPER_END_SEC = 23;
+export const DAILY_TAPER_END_SEC = 35;
 export const DAILY_GRACE_SEC = 1.5;
 
 export interface SpeedTierInfo {
