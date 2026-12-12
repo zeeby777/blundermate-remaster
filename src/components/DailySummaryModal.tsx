@@ -1,8 +1,16 @@
-import { useEffect, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BarChart3, Check, Copy, Zap } from "lucide-react";
 import type { DailyRoundConfig, DailyRoundResult } from "../types/puzzle";
-import { SPEED_TIER_META } from "../engine/dailySelector";
+import {
+  formatElo,
+  getDailyEloTitle,
+  SPEED_TIER_META,
+} from "../engine/dailySelector";
+import { buildDailyOverallLeaderboard } from "../engine/leaderboard";
+import { loadPlayerName } from "../engine/storage";
+import { useNextDailyCountdown } from "../hooks/useNextDailyCountdown";
 import { DifficultyBadge } from "./DifficultyBadge";
+import { DistributionCurve } from "./DistributionCurve";
 import { Modal } from "./Modal";
 
 interface DailySummaryModalProps {
@@ -14,13 +22,7 @@ interface DailySummaryModalProps {
   streak: number;
   onClose: () => void;
   onSwitchToTimeAttack: () => void;
-}
-
-function getEncouragingHeadline(totalPoints: number): string {
-  if (totalPoints >= 850) return "Razor sharp";
-  if (totalPoints >= 650) return "Strong run";
-  if (totalPoints >= 400) return "Solid finish";
-  return "All five solved";
+  onOpenLeaderboard: () => void;
 }
 
 export function DailySummaryModal({
@@ -32,16 +34,25 @@ export function DailySummaryModal({
   streak,
   onClose,
   onSwitchToTimeAttack,
+  onOpenLeaderboard,
 }: DailySummaryModalProps) {
   const [copied, setCopied] = useState(false);
-  const [animatedScore, setAnimatedScore] = useState(0);
+  const [animatedElo, setAnimatedElo] = useState(0);
+  const { midnightReached, formatted: nextDailyFormatted } =
+    useNextDailyCountdown(dateKey, open);
 
-  const totalPoints = results.reduce((acc, r) => acc + r.points, 0);
+  const totalElo = results.reduce((acc, r) => acc + r.elo, 0);
   const totalTime = results.reduce((acc, r) => acc + r.timeUsedSec, 0);
+  const eloTitle = getDailyEloTitle(totalElo);
+
+  const overallLb = useMemo(
+    () => buildDailyOverallLeaderboard(results, loadPlayerName()),
+    [results]
+  );
 
   useEffect(() => {
     if (!open) {
-      setAnimatedScore(0);
+      setAnimatedElo(0);
       return;
     }
 
@@ -52,7 +63,7 @@ export function DailySummaryModal({
     const tick = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
-      setAnimatedScore(Math.round(totalPoints * eased));
+      setAnimatedElo(Math.round(totalElo * eased));
       if (progress < 1) {
         rafId = window.requestAnimationFrame(tick);
       }
@@ -60,25 +71,33 @@ export function DailySummaryModal({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [open, totalPoints]);
+  }, [open, totalElo]);
 
   function buildShareText() {
     const tiles = results
-      .map((r) => SPEED_TIER_META[r.tier].tile)
+      .map((r) => (r.solved ? SPEED_TIER_META[r.tier].tile : "⬛"))
       .join(" ");
-    const lines = results.map(
-      (r, i) =>
-        `${SPEED_TIER_META[r.tier].tile} #${i + 1} · ${r.timeUsedSec.toFixed(1)}s · ${r.tier} (+${r.points})`
+    const lines = results.map((r, i) =>
+      r.solved
+        ? `${SPEED_TIER_META[r.tier].tile} ${i + 1}. ${r.timeUsedSec.toFixed(1)}s · ${formatElo(r.elo)} Elo`
+        : `⬛ ${i + 1}. Skipped · 0 Elo`
     );
+    const rankLine =
+      !overallLb.isEstimated && overallLb.rank !== null && overallLb.betterThanPct !== null
+        ? `#${overallLb.rank} / ${overallLb.totalPlayers} · Better than ${overallLb.betterThanPct}%`
+        : "";
 
     return [
-      `Blundermate #${dailyNumber} · ${totalPoints.toLocaleString()} / 1,000`,
+      `Blundermate #${dailyNumber} · ${formatElo(totalElo)} / -2,800 Elo (${eloTitle.title})`,
       tiles,
       "",
       ...lines,
       "",
-      `Total time: ${totalTime.toFixed(1)}s · ${streak}d streak`,
-    ].join("\n");
+      rankLine,
+      `${totalTime.toFixed(1)}s · ${streak}d streak`,
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   async function handleCopy() {
@@ -91,118 +110,152 @@ export function DailySummaryModal({
     }
   }
 
-  const scorePct = Math.max(0, Math.min(100, (animatedScore / 1000) * 100));
+  const scorePct = Math.max(
+    0,
+    Math.min(100, (Math.abs(animatedElo) / 2800) * 100)
+  );
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      eyebrow={`Daily #${dailyNumber} · ${dateKey}`}
-      title={getEncouragingHeadline(totalPoints)}
-    >
-      {/* Animated Total Score Hero */}
-      <div className="rounded border border-[#302D28] bg-[#161512] p-3.5 space-y-2.5">
-        <div className="flex items-baseline justify-between">
-          <div>
-            <span className="font-mono-num text-3xl font-bold text-[#ECE8DF]">
-              {animatedScore.toLocaleString()}
-            </span>
-            <span className="font-mono-num text-sm text-[#787268] ml-1.5">
-              / 1,000 pts
-            </span>
-          </div>
-          <div className="text-right font-mono-num text-xs text-[#9C968B]">
-            <span>{totalTime.toFixed(1)}s</span>
-            <span className="mx-1.5 text-[#5E5951]">·</span>
-            <span>{streak}d streak</span>
-          </div>
-        </div>
-
-        <div className="h-1.5 w-full rounded-full bg-[#2D2A25] overflow-hidden">
-          <div
-            className="h-full bg-[#6D914E] transition-[width] duration-75"
-            style={{ width: `${scorePct}%` }}
-          />
-        </div>
-
-        <div className="flex items-center justify-center gap-2 pt-0.5 text-base tracking-widest">
-          {results.map((r, i) => (
-            <span
-              key={r.puzzleId}
-              className="animate-row-reveal"
-              style={{ animationDelay: `${i * 95}ms` }}
-              title={`#${i + 1}: ${r.tier} (${r.timeUsedSec.toFixed(1)}s)`}
-            >
-              {SPEED_TIER_META[r.tier].tile}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Staggered Breakdown Rows */}
-      <div className="divide-y divide-[#302D28] border border-[#302D28] rounded bg-[#161512]">
-        {results.map((res, idx) => {
-          const cfg = rounds[idx];
-          const meta = SPEED_TIER_META[res.tier];
-          return (
-            <div
-              key={res.puzzleId}
-              className="animate-row-reveal flex items-center justify-between px-3 py-2 text-xs"
-              style={{ animationDelay: `${idx * 105}ms` }}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="font-mono-num text-[#787268] w-4">
-                  #{idx + 1}
-                </span>
-                <span
-                  className={`font-mono-num text-[11px] font-semibold w-16 ${meta.color}`}
-                >
-                  {res.tier}
-                </span>
-                <span className="font-mono-num text-[#9C968B]">
-                  {res.timeUsedSec.toFixed(1)}s
-                </span>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <DifficultyBadge
-                  tier={cfg.puzzle.difficultyTier}
-                  rating={cfg.puzzle.difficultyRating}
-                />
-                <span className={`font-mono-num font-semibold w-14 text-right ${meta.color}`}>
-                  +{res.points}
-                </span>
-              </div>
+    <Modal open={open} onClose={onClose} title={`Daily #${dailyNumber}`}>
+      <div className="space-y-4">
+        <div className="space-y-2.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <span className="tabular-nums text-3xl font-bold text-[#ECE8DF]">
+                {formatElo(animatedElo)}
+              </span>
+              <span className="tabular-nums text-sm text-[#787268] ml-1.5">
+                / -2,800 Elo
+              </span>
             </div>
-          );
-        })}
-      </div>
+            <div className="flex items-center gap-2.5 text-right tabular-nums text-xs text-[#9C968B]">
+              <span className={`font-semibold ${eloTitle.color}`}>
+                {eloTitle.title}
+              </span>
+              <span>{totalTime.toFixed(1)}s</span>
+              <span>{streak}d streak</span>
+            </div>
+          </div>
 
-      <div className="flex gap-2">
-        <button
-          onClick={handleCopy}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded bg-[#6D914E] hover:bg-[#7AA058] border-b-2 border-[#4B6634] text-white font-semibold py-2.5 text-xs sm:text-sm transition cursor-pointer"
-        >
-          {copied ? (
-            <>
-              <Check className="w-3.5 h-3.5" />
-              Copied to clipboard
-            </>
-          ) : (
-            <>
-              <Copy className="w-3.5 h-3.5" />
-              Share result
-            </>
-          )}
-        </button>
-        <button
-          onClick={() => {
-            onClose();
-            onSwitchToTimeAttack();
-          }}
-          className="flex-1 rounded border border-[#302D28] bg-[#2A2723] hover:bg-[#332F2A] text-[#ECE8DF] font-medium py-2 text-xs transition cursor-pointer"
-        >
-          Play Time Attack
-        </button>
+          <div className="h-1.5 w-full rounded-full bg-[#2D2A25] overflow-hidden">
+            <div
+              className="h-full bg-[#6D914E] transition-[width] duration-75"
+              style={{ width: `${scorePct}%` }}
+            />
+          </div>
+
+          <div className="flex items-center justify-center gap-2 pt-0.5 text-base tracking-widest">
+            {results.map((r, i) => (
+              <span
+                key={r.puzzleId}
+                className="animate-row-reveal"
+                style={{ animationDelay: `${i * 95}ms` }}
+                title={
+                  r.solved
+                    ? `#${i + 1}: ${r.tier} (${r.timeUsedSec.toFixed(1)}s)`
+                    : `#${i + 1}: Skipped`
+                }
+              >
+                {r.solved ? SPEED_TIER_META[r.tier].tile : "⬛"}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {overallLb.curve.length >= 2 && (
+          <div className="border-t border-[#2D2A25] pt-3">
+            <DistributionCurve data={overallLb} direction="score" height={84} />
+          </div>
+        )}
+
+        <div className="divide-y divide-[#2D2A25] border-t border-b border-[#2D2A25]">
+          {results.map((res, idx) => {
+            const cfg = rounds[idx];
+            const meta = SPEED_TIER_META[res.tier];
+            return (
+              <div
+                key={res.puzzleId}
+                className="animate-row-reveal flex items-center justify-between py-2 text-xs"
+                style={{ animationDelay: `${idx * 105}ms` }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="tabular-nums text-[#787268] w-4">
+                    #{idx + 1}
+                  </span>
+                  <span
+                    className={`tabular-nums text-[11px] font-semibold w-16 ${
+                      res.solved ? meta.color : "text-[#787268]"
+                    }`}
+                  >
+                    {res.solved ? res.tier : "SKIP"}
+                  </span>
+                  <span className="tabular-nums text-[#9C968B]">
+                    {res.timeUsedSec.toFixed(1)}s
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <DifficultyBadge
+                    tier={cfg.puzzle.difficultyTier}
+                    rating={cfg.puzzle.difficultyRating}
+                  />
+                  <span
+                    className={`tabular-nums font-semibold w-14 text-right ${
+                      res.solved ? meta.color : "text-[#787268]"
+                    }`}
+                  >
+                    {res.solved ? formatElo(res.elo) : "0"}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between text-xs text-[#9C968B]">
+          <span>{midnightReached ? "Next Daily available" : "Next Daily in"}</span>
+          <span className="tabular-nums font-semibold text-[#ECE8DF]">
+            {nextDailyFormatted}
+          </span>
+        </div>
+
+        <div className="flex gap-2">
+          <button
+            onClick={handleCopy}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded bg-[#6D914E] hover:bg-[#7AA058] text-white font-semibold py-2.5 text-xs sm:text-sm transition cursor-pointer"
+          >
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                Share
+              </>
+            )}
+          </button>
+          <button
+            onClick={() => {
+              onClose();
+              onOpenLeaderboard();
+            }}
+            className="inline-flex items-center justify-center gap-1.5 rounded border border-[#302D28] bg-[#24221E] hover:bg-[#2C2924] text-[#ECE8DF] font-medium px-3 py-2 text-xs transition cursor-pointer"
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-[#9C968B]" />
+            Ranks
+          </button>
+          <button
+            onClick={() => {
+              onClose();
+              onSwitchToTimeAttack();
+            }}
+            className="inline-flex items-center justify-center gap-1.5 rounded border border-[#302D28] bg-[#24221E] hover:bg-[#2C2924] text-[#ECE8DF] font-medium px-3 py-2 text-xs transition cursor-pointer"
+          >
+            <Zap className="w-3.5 h-3.5 text-[#DFB056]" />
+            Time Attack
+          </button>
+        </div>
       </div>
     </Modal>
   );

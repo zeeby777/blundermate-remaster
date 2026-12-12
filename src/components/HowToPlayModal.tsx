@@ -1,4 +1,16 @@
-import { SPEED_TIER_META } from "../engine/dailySelector";
+import {
+  DAILY_MIN_ELO_PER_GAME,
+  DAILY_TAPER_END_SEC,
+  DAILY_TOTAL_ELO,
+  ELO_TITLES,
+  formatElo,
+  SPEED_TIER_META,
+} from "../engine/dailySelector";
+import {
+  TA_SKIP_COST_SEC,
+  TA_WRONG_PENALTY_SEC,
+  TIME_ATTACK_START_SEC,
+} from "../hooks/useBlunderGame";
 import { Modal } from "./Modal";
 
 interface HowToPlayModalProps {
@@ -6,91 +18,89 @@ interface HowToPlayModalProps {
   onClose: () => void;
 }
 
-const TIERS = [
-  SPEED_TIER_META.INSTANT,
-  SPEED_TIER_META.SHARP,
-  SPEED_TIER_META.CLEAN,
-  SPEED_TIER_META.STEADY,
-  SPEED_TIER_META.FOUND,
+const ROUND_TIERS = [
+  { meta: SPEED_TIER_META.INSTANT, label: "Instant", cutoff: "≤ 3.5s" },
+  { meta: SPEED_TIER_META.SHARP, label: "Sharp", cutoff: "≤ 8s" },
+  { meta: SPEED_TIER_META.CLEAN, label: "Clean", cutoff: "≤ 16s" },
+  { meta: SPEED_TIER_META.STEADY, label: "Steady", cutoff: "≤ 30s" },
+  { meta: SPEED_TIER_META.FOUND, label: "Found", cutoff: "> 30s" },
 ];
 
-const TIER_CUTOFFS = ["≤3.5s", "≤8s", "≤16s", "≤30s", "30s+"];
+const DISPLAY_TITLES = ELO_TITLES.filter((t) => t.minAbsElo >= 2000);
 
 export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
   return (
-    <Modal open={open} onClose={onClose} title="Rules" eyebrow="Blundermate">
-      <div className="space-y-3.5 text-xs text-[#9C968B]">
-        <div className="flex items-center justify-between border-b border-[#2D2A25] pb-3 text-sm text-[#ECE8DF]">
-          <span>Goal</span>
-          <span className="text-[#C8C2B6]">Allow Mate in 1 for Black</span>
-        </div>
+    <Modal open={open} onClose={onClose} title="Rules">
+      <div className="divide-y divide-[#2D2A25] text-sm text-[#C8C2B6]">
+        <section className="pb-4">
+          <p className="leading-relaxed">
+            You always move as <strong className="text-[#ECE8DF]">White</strong>.
+            Find any legal move that lets{" "}
+            <strong className="text-[#ECE8DF]">Black</strong> checkmate you on the
+            very next turn.
+          </p>
+        </section>
 
-        <div className="space-y-1.5 border-b border-[#2D2A25] pb-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-[#ECE8DF] font-medium">Daily 5</span>
-            <span className="font-mono-num text-[#ECE8DF]">1,000 max pts</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span>Tapers over 45s to floor</span>
-            <span className="font-mono-num text-[#82B88C]">50 pts min</span>
-          </div>
-          <div className="flex items-center justify-between gap-1.5 pt-1">
-            {TIERS.map((t, i) => (
-              <div
-                key={t.tier}
-                className={`flex-1 rounded border ${t.border} ${t.bg} py-1 text-center`}
-              >
-                <div className={`font-mono-num text-[9px] font-bold ${t.color}`}>
-                  {t.tier}
-                </div>
-                <div className="font-mono-num text-[9px] text-[#9C968B]">
-                  {TIER_CUTOFFS[i]}
+        <section className="py-4 space-y-3">
+          <h3 className="font-semibold text-[#ECE8DF]">Daily 5</h3>
+          <p className="text-xs sm:text-sm leading-relaxed">
+            Five puzzles a day, ordered from easiest to hardest. Your score is
+            measured in negative Elo, down to{" "}
+            <span className="tabular-nums text-[#ECE8DF]">
+              {formatElo(DAILY_TOTAL_ELO)}
+            </span>{" "}
+            for instant perfection. Harder puzzles give more negative Elo,
+            tapering over{" "}
+            <span className="tabular-nums">{DAILY_TAPER_END_SEC}</span> seconds to
+            a <span className="tabular-nums">{DAILY_MIN_ELO_PER_GAME}</span>{" "}
+            floor per game with no game over.
+          </p>
+
+          <div className="grid grid-cols-5 gap-2 pt-1 text-center text-xs">
+            {ROUND_TIERS.map(({ meta, label, cutoff }) => (
+              <div key={meta.tier}>
+                <div className={`font-medium ${meta.color}`}>{label}</div>
+                <div className="tabular-nums text-[11px] text-[#9C968B]">
+                  {cutoff}
                 </div>
               </div>
             ))}
           </div>
-        </div>
 
-        <div className="space-y-1.5 border-b border-[#2D2A25] pb-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-[#ECE8DF] font-medium">
-              Time Attack
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1.5 pt-1 text-xs">
+            {DISPLAY_TITLES.map((t) => (
+              <div
+                key={t.title}
+                className="flex items-center justify-between gap-2"
+              >
+                <span className={`font-medium ${t.color}`}>{t.title}</span>
+                <span className="tabular-nums text-[#9C968B]">
+                  {formatElo(-t.minAbsElo)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="pt-4 space-y-1.5">
+          <h3 className="font-semibold text-[#ECE8DF]">Time Attack</h3>
+          <p className="text-xs sm:text-sm leading-relaxed">
+            You start with{" "}
+            <span className="tabular-nums text-[#ECE8DF]">
+              {TIME_ATTACK_START_SEC} seconds
             </span>
-            <span className="font-mono-num text-[#ECE8DF]">45.0s start</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span>Solve reward</span>
-            <span className="font-mono-num text-[#82B88C]">+4s / +6s / +8s / +10s</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span>Wrong move / Skip</span>
-            <span className="font-mono-num">
-              <span className="text-[#D94A3D]">-3s</span>
-              <span className="text-[#5E5951] mx-1">/</span>
-              <span className="text-[#DFB056]">-5s</span>
+            . Solving a puzzle adds 4 to 10 seconds depending on difficulty;
+            wrong moves cost{" "}
+            <span className="tabular-nums text-[#D94A3D]">
+              {TA_WRONG_PENALTY_SEC}s
             </span>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between">
-          <span>Difficulty</span>
-          <span className="font-mono-num">
-            <span className="text-[#82B88C]">Easy</span>
-            {" · "}
-            <span className="text-[#DFB056]">Med</span>
-            {" · "}
-            <span className="text-[#E08253]">Hard</span>
-            {" · "}
-            <span className="text-[#D94A3D]">Diabolical</span>
-          </span>
-        </div>
-
-        <button
-          onClick={onClose}
-          className="w-full rounded bg-[#6D914E] hover:bg-[#7AA058] border-b-2 border-[#4B6634] text-white font-semibold py-2.5 text-sm transition cursor-pointer"
-        >
-          Close
-        </button>
+            , and skipping costs{" "}
+            <span className="tabular-nums text-[#DFB056]">
+              {TA_SKIP_COST_SEC}s
+            </span>
+            .
+          </p>
+        </section>
       </div>
     </Modal>
   );

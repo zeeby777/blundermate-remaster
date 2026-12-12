@@ -6,10 +6,6 @@ class SoundEngine {
     this.enabled = value;
   }
 
-  isEnabled(): boolean {
-    return this.enabled;
-  }
-
   private getContext(): AudioContext | null {
     if (!this.enabled || typeof window === "undefined") return null;
     if (!this.ctx) {

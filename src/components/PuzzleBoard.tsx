@@ -221,8 +221,8 @@ export function PuzzleBoard({
     <div ref={containerRef} className="w-full flex justify-center">
       <div
         key={shakeKey}
-        className={`relative rounded overflow-hidden border border-[#302D28] touch-none select-none transition-opacity ${
-          dimmed ? "opacity-30" : "opacity-100"
+        className={`relative rounded overflow-hidden border border-[#302D28] touch-none select-none transition-[opacity,filter] duration-200 ${
+          dimmed ? "grayscale opacity-35" : "opacity-100"
         } ${shakeKey > 0 ? "animate-board-shake" : ""}`}
         style={{ width: boardWidth, height: boardWidth }}
       >

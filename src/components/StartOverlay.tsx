@@ -1,7 +1,5 @@
 import { BookOpen, Calendar, Play, Zap } from "lucide-react";
 import type { GameMode } from "../types/puzzle";
-import { SPEED_TIER_META } from "../engine/dailySelector";
-import { BrandMark } from "./BrandMark";
 
 interface StartOverlayProps {
   mode: GameMode;
@@ -11,14 +9,6 @@ interface StartOverlayProps {
   onSwitchMode: (mode: GameMode) => void;
   onOpenRules: () => void;
 }
-
-const TIER_PREVIEW: Array<{ label: string; cutoff: string; color: string }> = [
-  { label: "INSTANT", cutoff: "≤3.5s", color: SPEED_TIER_META.INSTANT.color },
-  { label: "SHARP", cutoff: "≤8s", color: SPEED_TIER_META.SHARP.color },
-  { label: "CLEAN", cutoff: "≤16s", color: SPEED_TIER_META.CLEAN.color },
-  { label: "STEADY", cutoff: "≤30s", color: SPEED_TIER_META.STEADY.color },
-  { label: "FOUND", cutoff: "30s+", color: SPEED_TIER_META.FOUND.color },
-];
 
 export function StartOverlay({
   mode,
@@ -31,102 +21,23 @@ export function StartOverlay({
   const isDaily = mode === "daily";
 
   return (
-    <div className="absolute inset-0 z-20 flex items-center justify-center p-2.5 sm:p-6">
-      <div className="w-full max-w-[450px] max-h-full overflow-y-auto rounded-lg border border-[#36322C] bg-[#1B1A16]/96 p-4 sm:p-6 space-y-3.5 sm:space-y-4 shadow-2xl">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-[11px] sm:text-xs font-mono-num uppercase tracking-wider text-[#9C968B]">
-            <BrandMark />
-            <span>
-              {isDaily
-                ? `Daily #${dailyNumber} · ${roundIdx + 1}/5`
-                : "Time Attack"}
-            </span>
-          </div>
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-[#ECE8DF]">
-            Blunder Mate in 1
+    <div className="absolute inset-0 z-20 flex items-center justify-center p-3 sm:p-6">
+      <div className="w-full max-w-[430px] max-h-full overflow-y-auto rounded-lg border border-[#36322C] bg-[#1B1A16]/96 p-5 sm:p-7 space-y-5">
+        <div className="space-y-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#ECE8DF] leading-tight">
+            Your goal is to <span className="text-[#D94A3D]">lose in 1</span>.
           </h1>
-          <p className="text-xs sm:text-sm text-[#9C968B]">
-            Play any move as White that lets Black mate you next turn.
+          <p className="text-sm sm:text-base text-[#C8C2B6] leading-relaxed">
+            Play any legal move as <strong className="text-[#ECE8DF]">White</strong>{" "}
+            that lets <strong className="text-[#ECE8DF]">Black</strong>{" "}
+            checkmate you on the very next turn.
           </p>
         </div>
 
-        {isDaily ? (
-          <div className="space-y-2">
-            <div className="grid grid-cols-3 divide-x divide-[#2D2A25] rounded border border-[#2D2A25] bg-[#161512]">
-              <div className="p-2 sm:p-2.5 text-center">
-                <div className="font-mono-num text-xs sm:text-sm font-semibold text-[#ECE8DF]">
-                  5 Boards
-                </div>
-                <div className="text-[10px] sm:text-[11px] text-[#787268]">
-                  Easy → Hard
-                </div>
-              </div>
-              <div className="p-2 sm:p-2.5 text-center">
-                <div className="font-mono-num text-xs sm:text-sm font-semibold text-[#ECE8DF]">
-                  1,000 Pts
-                </div>
-                <div className="text-[10px] sm:text-[11px] text-[#787268]">
-                  50 min at 45s
-                </div>
-              </div>
-              <div className="p-2 sm:p-2.5 text-center">
-                <div className="font-mono-num text-xs sm:text-sm font-semibold text-[#82B88C]">
-                  No Clockout
-                </div>
-                <div className="text-[10px] sm:text-[11px] text-[#787268]">
-                  Speed bonus
-                </div>
-              </div>
-            </div>
-
-            <div className="hidden sm:flex items-center justify-between rounded border border-[#2D2A25] bg-[#161512] px-3 py-1.5">
-              {TIER_PREVIEW.map((t) => (
-                <div key={t.label} className="text-center">
-                  <div
-                    className={`font-mono-num text-[10px] font-bold tracking-wider ${t.color}`}
-                  >
-                    {t.label}
-                  </div>
-                  <div className="font-mono-num text-[10px] text-[#787268]">
-                    {t.cutoff}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 divide-x divide-[#2D2A25] rounded border border-[#2D2A25] bg-[#161512]">
-            <div className="p-2 sm:p-2.5 text-center">
-              <div className="font-mono-num text-xs sm:text-sm font-semibold text-[#ECE8DF]">
-                45.0s
-              </div>
-              <div className="text-[10px] sm:text-[11px] text-[#787268]">
-                Start
-              </div>
-            </div>
-            <div className="p-2 sm:p-2.5 text-center">
-              <div className="font-mono-num text-xs sm:text-sm font-semibold text-[#82B88C]">
-                +4..10s
-              </div>
-              <div className="text-[10px] sm:text-[11px] text-[#787268]">
-                Solve
-              </div>
-            </div>
-            <div className="p-2 sm:p-2.5 text-center">
-              <div className="font-mono-num text-xs sm:text-sm font-semibold text-[#D94A3D]">
-                -3s / -5s
-              </div>
-              <div className="text-[10px] sm:text-[11px] text-[#787268]">
-                Miss / Skip
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="space-y-2 pt-0.5">
+        <div className="space-y-2 pt-1">
           <button
             onClick={onStart}
-            className="w-full inline-flex items-center justify-center gap-2.5 rounded bg-[#6D914E] hover:bg-[#7AA058] border-b-2 border-[#4B6634] active:border-b-0 active:translate-y-[1px] text-white font-semibold py-2.5 sm:py-3.5 px-5 text-sm sm:text-base transition cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2.5 rounded bg-[#6D914E] hover:bg-[#7AA058] text-white font-semibold py-3 sm:py-3.5 px-5 text-sm sm:text-base transition cursor-pointer"
           >
             <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
             <span>

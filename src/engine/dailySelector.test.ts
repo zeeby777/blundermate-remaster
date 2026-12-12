@@ -3,10 +3,11 @@ import puzzlesData from "../data/puzzles.json";
 import type { Puzzle } from "../types/puzzle";
 import {
   buildDailyChallenge,
-  calculateDailyRoundScore,
-  DAILY_MIN_POINTS_PER_GAME,
+  calculateDailyRoundElo,
+  DAILY_MIN_ELO_PER_GAME,
   DAILY_TAPER_END_SEC,
-  DAILY_TOTAL_POINTS,
+  DAILY_TOTAL_ELO,
+  getDailyEloTitle,
   getDailyNumber,
   getSpeedTier,
   getTimeAttackBonus,
@@ -16,7 +17,7 @@ import {
 const puzzles = puzzlesData as Puzzle[];
 
 describe("dailySelector", () => {
-  it("builds a deterministic 5-round daily challenge summing to 1000 max points", () => {
+  it("builds a deterministic 5-round daily challenge summing to -2800 Elo", () => {
     const dayA1 = buildDailyChallenge(puzzles, "2026-12-11");
     const dayA2 = buildDailyChallenge(puzzles, "2026-12-11");
     const dayB = buildDailyChallenge(puzzles, "2026-12-12");
@@ -26,44 +27,54 @@ describe("dailySelector", () => {
     expect(new Set(dayA1.map((r) => r.puzzle.id)).size).toBe(5);
     expect(dayB.map((r) => r.puzzle.id)).not.toEqual(dayA1.map((r) => r.puzzle.id));
 
-    const totalMax = dayA1.reduce((sum, r) => sum + r.maxPoints, 0);
-    expect(totalMax).toBe(DAILY_TOTAL_POINTS);
+    const totalMax = dayA1.reduce((sum, r) => sum + r.maxElo, 0);
+    expect(totalMax).toBe(DAILY_TOTAL_ELO);
 
-    // Monotonically harder rounds yield higher max points
+    // Harder rounds yield more negative max Elo
     for (let i = 1; i < dayA1.length; i++) {
       expect(dayA1[i].puzzle.difficultyScore).toBeGreaterThanOrEqual(
         dayA1[i - 1].puzzle.difficultyScore
       );
-      expect(dayA1[i].maxPoints).toBeGreaterThanOrEqual(dayA1[i - 1].maxPoints);
+      expect(dayA1[i].maxElo).toBeLessThanOrEqual(dayA1[i - 1].maxElo);
     }
   });
 
-  it("tapers points down to a 50-point floor at 45s", () => {
-    const maxPts = 250;
-    expect(calculateDailyRoundScore(0.5, maxPts)).toEqual({
-      points: maxPts,
+  it("tapers negative Elo to a -100 floor at 45s", () => {
+    const maxElo = -650;
+    expect(calculateDailyRoundElo(0.5, maxElo)).toEqual({
+      elo: maxElo,
       tier: "INSTANT",
     });
-    expect(calculateDailyRoundScore(1.5, maxPts).points).toBe(maxPts);
+    expect(calculateDailyRoundElo(1.5, maxElo).elo).toBe(maxElo);
 
-    const mid = calculateDailyRoundScore(23.25, maxPts);
-    expect(mid.points).toBeGreaterThan(DAILY_MIN_POINTS_PER_GAME);
-    expect(mid.points).toBeLessThan(maxPts);
+    const mid = calculateDailyRoundElo(23.25, maxElo);
+    expect(mid.elo).toBeLessThan(DAILY_MIN_ELO_PER_GAME);
+    expect(mid.elo).toBeGreaterThan(maxElo);
 
-    expect(calculateDailyRoundScore(DAILY_TAPER_END_SEC, maxPts).points).toBe(
-      DAILY_MIN_POINTS_PER_GAME
+    expect(calculateDailyRoundElo(DAILY_TAPER_END_SEC, maxElo).elo).toBe(
+      DAILY_MIN_ELO_PER_GAME
     );
-    expect(calculateDailyRoundScore(120, maxPts).points).toBe(
-      DAILY_MIN_POINTS_PER_GAME
+    expect(calculateDailyRoundElo(120, maxElo).elo).toBe(
+      DAILY_MIN_ELO_PER_GAME
     );
   });
 
-  it("assigns the expected speed tiers across completion times", () => {
+  it("assigns speed tiers and overall Elo titles correctly", () => {
     expect(getSpeedTier(2.0)).toBe("INSTANT");
     expect(getSpeedTier(5.5)).toBe("SHARP");
     expect(getSpeedTier(12.0)).toBe("CLEAN");
     expect(getSpeedTier(25.0)).toBe("STEADY");
     expect(getSpeedTier(45.0)).toBe("FOUND");
+
+    expect(getDailyEloTitle(-2800).title).toBe("Magnus");
+    expect(getDailyEloTitle(-2720).title).toBe("Super GM");
+    expect(getDailyEloTitle(-2550).title).toBe("GM");
+    expect(getDailyEloTitle(-2420).title).toBe("IM");
+    expect(getDailyEloTitle(-2310).title).toBe("FM");
+    expect(getDailyEloTitle(-2210).title).toBe("NM");
+    expect(getDailyEloTitle(-2050).title).toBe("CM");
+    expect(getDailyEloTitle(-1600).title).toBe("Club");
+    expect(getDailyEloTitle(-900).title).toBe("Novice");
   });
 
   it("computes daily number and time attack bonuses", () => {

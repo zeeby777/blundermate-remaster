@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Square } from "chess.js";
 import {
   ArrowRight,
+  BarChart3,
   ExternalLink,
   HelpCircle,
   RotateCcw,
+  SkipForward,
   Trophy,
   Volume2,
   VolumeX,
@@ -18,14 +20,24 @@ import {
   getDifficultySummary,
 } from "./engine/chessLogic";
 import {
-  calculateDailyRoundScore,
-  DAILY_MIN_POINTS_PER_GAME,
+  calculateDailyRoundElo,
+  DAILY_MIN_ELO_PER_GAME,
   DAILY_TAPER_END_SEC,
+  formatElo,
+  getDailyEloTitle,
   getTimeAttackBonus,
   SPEED_TIER_META,
 } from "./engine/dailySelector";
 import { soundEngine } from "./engine/sound";
-import { loadSoundPref, saveSoundPref } from "./engine/storage";
+import {
+  dismissNamePrompt,
+  getGuestHandle,
+  hasPromptedName,
+  loadPlayerName,
+  loadSoundPref,
+  savePlayerName,
+  saveSoundPref,
+} from "./engine/storage";
 import {
   TIME_ATTACK_START_SEC,
   TA_SKIP_COST_SEC,
@@ -36,6 +48,11 @@ import { PuzzleBoard } from "./components/PuzzleBoard";
 import { DifficultyBadge } from "./components/DifficultyBadge";
 import { TierFlash } from "./components/TierFlash";
 import { StartOverlay } from "./components/StartOverlay";
+import { RoundSolvedOverlay } from "./components/RoundSolvedOverlay";
+import { DailyCompleteOverlay } from "./components/DailyCompleteOverlay";
+import { LeaderboardPanel } from "./components/LeaderboardPanel";
+import { LeaderboardModal } from "./components/LeaderboardModal";
+import { NamePromptModal } from "./components/NamePromptModal";
 import { HowToPlayModal } from "./components/HowToPlayModal";
 import { DailySummaryModal } from "./components/DailySummaryModal";
 import { TimeAttackSummaryModal } from "./components/TimeAttackSummaryModal";
@@ -44,13 +61,28 @@ const ALL_PUZZLES = rawPuzzles as Puzzle[];
 
 export default function App() {
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [namePromptOpen, setNamePromptOpen] = useState(false);
+  const [completedBoardInspected, setCompletedBoardInspected] = useState(false);
+  const [playerName, setPlayerName] = useState<string>(() => loadPlayerName());
+  const guestHandle = useMemo(() => getGuestHandle(), []);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     const pref = loadSoundPref();
     soundEngine.setEnabled(pref);
     return pref;
   });
 
-  const game = useBlunderGame(ALL_PUZZLES, howToPlayOpen);
+  const game = useBlunderGame(
+    ALL_PUZZLES,
+    howToPlayOpen || leaderboardOpen || namePromptOpen
+  );
+
+  useEffect(() => {
+    document.title =
+      game.mode === "daily"
+        ? "Daily • Blundermate"
+        : "Time Attack • Blundermate";
+  }, [game.mode]);
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -69,18 +101,56 @@ export default function App() {
 
   const currentDailyRound = game.dailyRounds[game.dailyRoundIdx];
   const currentDailyResult = game.dailyResults[game.dailyRoundIdx];
-  const dailyTotalEarned = game.dailyResults.reduce(
-    (sum, r) => sum + (r?.points ?? 0),
+  const showSolvedOverlay =
+    game.mode === "daily" &&
+    game.dailyPhase === "round_end" &&
+    game.dailyOverlayVisible &&
+    Boolean(currentDailyResult);
+  const showDailyCompleteOverlay =
+    game.mode === "daily" &&
+    game.dailyCompleted &&
+    !showSolvedOverlay &&
+    !completedBoardInspected;
+
+  useEffect(() => {
+    if (game.mode !== "daily") {
+      setCompletedBoardInspected(false);
+    }
+  }, [game.mode]);
+
+  useEffect(() => {
+    if (hasPromptedName()) return;
+    if (game.mode === "daily" && game.dailyCompleted) {
+      const timer = window.setTimeout(() => {
+        if (!hasPromptedName()) setNamePromptOpen(true);
+      }, 1500);
+      return () => window.clearTimeout(timer);
+    }
+    if (
+      game.mode === "time-attack" &&
+      game.taPhase === "gameover" &&
+      game.taScore > 0
+    ) {
+      setNamePromptOpen(true);
+    }
+  }, [game.mode, game.dailyCompleted, game.taPhase, game.taScore]);
+  const dailyTotalElo = game.dailyResults.reduce(
+    (sum, r) => sum + (r?.elo ?? 0),
     0
   );
+  const dailyEloTitle = getDailyEloTitle(dailyTotalElo);
 
-  // Live potential points for active Daily round
-  const liveDailyScore = calculateDailyRoundScore(
+  const liveDailyScore = calculateDailyRoundElo(
     game.dailyPhase === "round_end" && currentDailyResult
       ? currentDailyResult.timeUsedSec
       : game.clockSec,
-    currentDailyRound.maxPoints
+    currentDailyRound.maxElo
   );
+
+  const isRoundSkipped =
+    game.mode === "daily" &&
+    game.dailyPhase === "round_end" &&
+    Boolean(currentDailyResult && !currentDailyResult.solved);
 
   const dailyClockDisplayed =
     game.dailyPhase === "round_end" && currentDailyResult
@@ -89,15 +159,21 @@ export default function App() {
 
   const progressPct =
     game.mode === "daily"
-      ? Math.max(
-          0,
-          Math.min(
-            100,
-            ((liveDailyScore.points - DAILY_MIN_POINTS_PER_GAME) /
-              Math.max(1, currentDailyRound.maxPoints - DAILY_MIN_POINTS_PER_GAME)) *
-              100
+      ? isRoundSkipped
+        ? 0
+        : Math.max(
+            0,
+            Math.min(
+              100,
+              ((Math.abs(liveDailyScore.elo) - Math.abs(DAILY_MIN_ELO_PER_GAME)) /
+                Math.max(
+                  1,
+                  Math.abs(currentDailyRound.maxElo) -
+                    Math.abs(DAILY_MIN_ELO_PER_GAME)
+                )) *
+                100
+            )
           )
-        )
       : Math.max(
           0,
           Math.min(
@@ -132,7 +208,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#161512] text-[#ECE8DF] flex flex-col">
-      {/* Header */}
       <header className="border-b border-[#2B2823] bg-[#1B1A16]">
         <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -152,9 +227,9 @@ export default function App() {
               }`}
             >
               Daily 5
-              <span className="hidden sm:inline font-mono-num text-[#9C968B] ml-1.5">
+              <span className="hidden sm:inline tabular-nums text-[#9C968B] ml-1.5">
                 {game.dailyCompleted
-                  ? `${dailyTotalEarned} pts`
+                  ? `${formatElo(dailyTotalElo)} Elo`
                   : `#${game.dailyNumber}`}
               </span>
             </button>
@@ -168,7 +243,7 @@ export default function App() {
             >
               Time Attack
               {game.taRecord.bestSolved > 0 && (
-                <span className="hidden sm:inline font-mono-num text-[#9C968B] ml-1.5">
+                <span className="hidden sm:inline tabular-nums text-[#9C968B] ml-1.5">
                   PB {game.taRecord.bestSolved}
                 </span>
               )}
@@ -184,6 +259,14 @@ export default function App() {
                 Summary
               </button>
             )}
+            <button
+              onClick={() => setLeaderboardOpen(true)}
+              className="rounded p-1.5 text-[#9C968B] hover:text-[#ECE8DF] hover:bg-[#2A2723] transition cursor-pointer"
+              aria-label="Leaderboards"
+              title="Leaderboards"
+            >
+              <BarChart3 className="w-4 h-4" />
+            </button>
             <button
               onClick={toggleSound}
               className="rounded p-1.5 text-[#9C968B] hover:text-[#ECE8DF] hover:bg-[#2A2723] transition cursor-pointer"
@@ -208,16 +291,14 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Arena */}
       <main className="flex-1 mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_420px] gap-5 lg:gap-8 items-start">
-        {/* Left: Board Column */}
         <section className="flex flex-col items-center gap-2.5">
           <div className="w-full max-w-[680px] flex items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-2 min-w-0">
               <span className="h-3.5 w-3.5 shrink-0 rounded-xs border bg-[#EEEED2] border-[#B8B4A6]" />
               <span className="text-xs sm:text-base font-medium text-[#ECE8DF] truncate">
                 <span className="hidden sm:inline">White to blunder Mate in 1</span>
-                <span className="sm:hidden">White · Blunder M1</span>
+                <span className="sm:hidden">White to blunder M1</span>
               </span>
               {activePuzzle.inCheck && (
                 <span className="shrink-0 rounded bg-[#D94A3D]/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#E5786E]">
@@ -232,14 +313,13 @@ export default function App() {
             />
           </div>
 
-          {/* Board + Start Overlay + Krillion-style Tier Flash */}
           <div className="relative w-full max-w-[680px]">
             <PuzzleBoard
               puzzleKey={`${activePuzzle.id}-${game.puzzleNonce}`}
               fen={game.boardView.fen}
               orientation="white"
               interactive={isBoardInteractive}
-              dimmed={isReadyGate}
+              dimmed={isReadyGate || showSolvedOverlay || showDailyCompleteOverlay}
               shakeKey={game.shakeKey}
               highlightSquares={game.boardView.highlights}
               arrows={game.boardView.arrows}
@@ -262,15 +342,40 @@ export default function App() {
                 onOpenRules={() => setHowToPlayOpen(true)}
               />
             )}
+
+            {showSolvedOverlay && currentDailyResult && (
+              <RoundSolvedOverlay
+                result={currentDailyResult}
+                roundIdx={game.dailyRoundIdx}
+                dailyCompleted={game.dailyCompleted}
+                onContinue={() => game.startDailyRound(game.dailyRoundIdx + 1)}
+                onOpenSummary={() => {
+                  game.dismissDailyOverlay();
+                  game.setDailySummaryOpen(true);
+                }}
+                onInspectBoard={() => {
+                  game.dismissDailyOverlay();
+                  if (game.dailyCompleted) setCompletedBoardInspected(true);
+                }}
+              />
+            )}
+
+            {showDailyCompleteOverlay && (
+              <DailyCompleteOverlay
+                dateKey={game.dateKey}
+                onPlayTimeAttack={() => game.switchMode("time-attack")}
+                onOpenSummary={() => game.setDailySummaryOpen(true)}
+                onInspectBoard={() => setCompletedBoardInspected(true)}
+              />
+            )}
           </div>
 
-          {/* One-line Feedback Strip */}
-          <div className="w-full max-w-[680px] min-h-[24px] flex items-center justify-between gap-2 text-xs sm:text-sm px-0.5">
+          <div className="w-full max-w-[680px] min-h-[32px] flex items-center justify-between gap-2 text-xs sm:text-sm px-0.5">
             {game.feedback ? (
               <span
                 className={
                   game.feedback.tone === "good"
-                    ? "text-[#82B88C] font-medium font-mono-num"
+                    ? "text-[#82B88C] font-medium tabular-nums"
                     : game.feedback.tone === "bad"
                     ? "text-[#D94A3D] font-medium"
                     : "text-[#DFB056]"
@@ -281,19 +386,29 @@ export default function App() {
             ) : (
               <span />
             )}
-            <span className="font-mono-num text-[11px] text-[#666057] shrink-0">
-              #{activePuzzle.id}
-            </span>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="tabular-nums text-[11px] text-[#666057]">
+                #{activePuzzle.id}
+              </span>
+              {game.mode === "daily" && game.dailyPhase === "playing" && (
+                <button
+                  onClick={game.skipDailyRound}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#302D28] bg-[#201E1B] hover:bg-[#2A2723] px-2.5 py-1 text-xs text-[#9C968B] hover:text-[#ECE8DF] transition cursor-pointer"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                  <span>Skip</span>
+                  <span className="tabular-nums text-[#787268]">0 Elo</span>
+                </button>
+              )}
+            </div>
           </div>
         </section>
 
-        {/* Right: Clock & Position Panel */}
-        <aside className="space-y-4">
-          {/* Block 1: Clock & Mode Controls */}
-          <div className="rounded-lg bg-[#201E1B] border border-[#2D2A25] p-4 sm:p-5 space-y-3.5">
+        <aside className="rounded-lg bg-[#201E1B] border border-[#2D2A25] divide-y divide-[#2D2A25]">
+          <div className="p-4 sm:p-5 space-y-3.5">
             <div className="flex items-baseline justify-between">
               <div
-                className={`font-mono-num text-4xl sm:text-5xl font-semibold tracking-tight ${
+                className={`tabular-nums text-4xl sm:text-5xl font-semibold tracking-tight ${
                   isUrgent
                     ? "text-[#D94A3D]"
                     : isWarning
@@ -312,7 +427,7 @@ export default function App() {
                 {game.deltaToast && (
                   <span
                     key={game.deltaToast.id}
-                    className={`animate-float-delta font-mono-num text-xs font-semibold ${
+                    className={`animate-float-delta tabular-nums text-xs font-semibold ${
                       game.deltaToast.tone === "good"
                         ? "text-[#82B88C]"
                         : game.deltaToast.tone === "bad"
@@ -325,19 +440,23 @@ export default function App() {
                 )}
                 {game.mode === "daily" ? (
                   <div className="text-right">
-                    <div className="font-mono-num text-sm font-semibold text-[#ECE8DF]">
-                      +{liveDailyScore.points} pts
+                    <div className="tabular-nums text-sm font-semibold text-[#ECE8DF]">
+                      {isRoundSkipped
+                        ? "0 Elo"
+                        : `${formatElo(liveDailyScore.elo)} Elo`}
                     </div>
                     <div
-                      className={`font-mono-num text-[10px] font-semibold ${
-                        SPEED_TIER_META[liveDailyScore.tier].color
+                      className={`tabular-nums text-[10px] font-semibold ${
+                        isRoundSkipped
+                          ? "text-[#787268]"
+                          : SPEED_TIER_META[liveDailyScore.tier].color
                       }`}
                     >
-                      {liveDailyScore.tier}
+                      {isRoundSkipped ? "SKIPPED" : liveDailyScore.tier}
                     </div>
                   </div>
                 ) : (
-                  <span className="font-mono-num text-xs font-semibold text-[#82B88C]">
+                  <span className="tabular-nums text-xs font-semibold text-[#82B88C]">
                     +{getTimeAttackBonus(activePuzzle.difficultyTier)}s
                   </span>
                 )}
@@ -348,7 +467,9 @@ export default function App() {
               <div
                 className={`h-full transition-[width,background-color] duration-150 ${
                   game.mode === "daily"
-                    ? SPEED_TIER_META[liveDailyScore.tier].bar
+                    ? isRoundSkipped
+                      ? "bg-[#5E5951]"
+                      : SPEED_TIER_META[liveDailyScore.tier].bar
                     : isUrgent
                     ? "bg-[#D94A3D]"
                     : isWarning
@@ -363,16 +484,21 @@ export default function App() {
               <div className="space-y-2.5 pt-1">
                 <div className="flex items-center justify-between text-xs text-[#9C968B]">
                   <span>
-                    Daily #{game.dailyNumber} ·{" "}
-                    <strong className="font-mono-num text-[#ECE8DF]">
-                      {dailyTotalEarned}
+                    <strong className="tabular-nums text-[#ECE8DF]">
+                      {formatElo(dailyTotalElo)}
                     </strong>
-                    /1,000
+                    {" / -2,800 Elo"}
                   </span>
-                  <span className="font-mono-num text-[11px]">
-                    {dailyClockDisplayed >= DAILY_TAPER_END_SEC
-                      ? `${DAILY_MIN_POINTS_PER_GAME} pt floor`
-                      : `${game.dailyStreak}d streak`}
+                  <span className="tabular-nums text-[11px]">
+                    {game.dailyCompleted ? (
+                      <span className={`font-semibold ${dailyEloTitle.color}`}>
+                        {dailyEloTitle.title}
+                      </span>
+                    ) : dailyClockDisplayed >= DAILY_TAPER_END_SEC ? (
+                      `${formatElo(DAILY_MIN_ELO_PER_GAME)} floor`
+                    ) : (
+                      `${game.dailyStreak}d streak`
+                    )}
                   </span>
                 </div>
 
@@ -381,25 +507,37 @@ export default function App() {
                     const res = game.dailyResults[idx];
                     const isCurrent = idx === game.dailyRoundIdx;
                     const canInspect = game.dailyCompleted || Boolean(res);
-                    const tierMeta = res ? SPEED_TIER_META[res.tier] : null;
+                    const tierMeta =
+                      res && res.solved ? SPEED_TIER_META[res.tier] : null;
                     return (
                       <button
                         key={cfg.puzzle.id}
                         disabled={!canInspect && !isCurrent}
-                        onClick={() => game.inspectDailyRound(idx)}
+                        onClick={() => {
+                          if (game.dailyCompleted) setCompletedBoardInspected(true);
+                          game.inspectDailyRound(idx);
+                        }}
                         className={`rounded py-2 text-center border text-xs transition ${
                           isCurrent
                             ? "border-[#ECE8DF]/45 bg-[#2A2723] text-[#ECE8DF]"
                             : tierMeta
                             ? `${tierMeta.border} ${tierMeta.bg} ${tierMeta.color} cursor-pointer`
+                            : res
+                            ? "border-[#2D2A25] bg-[#161512] text-[#787268] cursor-pointer"
                             : "border-[#2D2A25] bg-[#161512] text-[#5E5951]"
                         }`}
                       >
-                        <div className="font-mono-num text-[10px] text-[#9C968B]">
+                        <div className="tabular-nums text-[10px] text-[#9C968B]">
                           #{idx + 1}
                         </div>
-                        <div className="font-mono-num text-[11px] font-semibold mt-0.5">
-                          {res ? `+${res.points}` : isCurrent ? "•" : "—"}
+                        <div className="tabular-nums text-[11px] font-semibold mt-0.5">
+                          {res
+                            ? res.solved
+                              ? res.elo
+                              : "0"
+                            : isCurrent
+                            ? "•"
+                            : "—"}
                         </div>
                       </button>
                     );
@@ -413,7 +551,7 @@ export default function App() {
                         onClick={() =>
                           game.startDailyRound(game.dailyRoundIdx + 1)
                         }
-                        className="w-full inline-flex items-center justify-center gap-2 rounded bg-[#6D914E] hover:bg-[#7AA058] border-b-2 border-[#4B6634] active:border-b-0 active:translate-y-[1px] text-white font-semibold py-3 px-4 text-sm transition cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-2 rounded bg-[#6D914E] hover:bg-[#7AA058] text-white font-semibold py-2.5 px-4 text-sm transition cursor-pointer"
                       >
                         <span>Next Position</span>
                         <ArrowRight className="w-4 h-4" />
@@ -435,20 +573,20 @@ export default function App() {
                 <div className="flex items-center gap-3 text-[#9C968B]">
                   <span>
                     Solved{" "}
-                    <strong className="font-mono-num text-[#ECE8DF]">
+                    <strong className="tabular-nums text-[#ECE8DF]">
                       {game.taSolvedCount}
                     </strong>
                   </span>
                   <span>
                     Score{" "}
-                    <strong className="font-mono-num text-[#ECE8DF]">
+                    <strong className="tabular-nums text-[#ECE8DF]">
                       {game.taScore}
                     </strong>
                   </span>
                   {avgTaSolve !== null && (
                     <span>
                       Avg{" "}
-                      <strong className="font-mono-num text-[#ECE8DF]">
+                      <strong className="tabular-nums text-[#ECE8DF]">
                         {avgTaSolve.toFixed(1)}s
                       </strong>
                     </span>
@@ -460,12 +598,12 @@ export default function App() {
                     onClick={game.skipTimeAttack}
                     className="rounded border border-[#302D28] bg-[#2A2723] hover:bg-[#332F2A] px-3 py-1.5 text-xs sm:text-sm text-[#ECE8DF] transition cursor-pointer"
                   >
-                    Skip <span className="font-mono-num text-[#DFB056]">-{TA_SKIP_COST_SEC}s</span>
+                    Skip <span className="tabular-nums text-[#DFB056]">-{TA_SKIP_COST_SEC}s</span>
                   </button>
                 ) : game.taPhase === "gameover" ? (
                   <button
                     onClick={game.startTimeAttack}
-                    className="inline-flex items-center gap-1.5 rounded bg-[#6D914E] hover:bg-[#7AA058] border-b-2 border-[#4B6634] px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded bg-[#6D914E] hover:bg-[#7AA058] px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white transition cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Retry
@@ -475,40 +613,38 @@ export default function App() {
             )}
           </div>
 
-          {/* Time Attack last solve note */}
           {game.mode === "time-attack" &&
             game.taLastFeedback &&
             game.taPhase === "playing" && (
-              <div className="rounded-lg bg-[#201E1B] border border-[#2D2A25] px-3.5 py-2 flex items-center justify-between text-xs">
+              <div className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-xs">
                 <span className="text-[#9C968B]">
                   Last:{" "}
-                  <span className="font-mono-num text-[#ECE8DF]">
+                  <span className="tabular-nums text-[#ECE8DF]">
                     {game.taLastFeedback.san}?? → {game.taLastFeedback.mateSan}
                   </span>
                 </span>
-                <span className="font-mono-num font-medium text-[#82B88C]">
+                <span className="tabular-nums font-medium text-[#82B88C]">
                   +{game.taLastFeedback.bonus}s
                 </span>
               </div>
             )}
 
-          {/* Block 2: Position Metadata & Post-Round Review */}
-          <div className="rounded-lg bg-[#201E1B] border border-[#2D2A25] p-4 sm:p-5 space-y-3 text-xs sm:text-sm">
+          <div className="p-4 sm:p-5 space-y-3 text-xs sm:text-sm">
             <div className="flex items-center justify-between text-[#9C968B]">
               <span>
                 Lichess avg{" "}
-                <strong className="font-mono-num text-[#ECE8DF]">
+                <strong className="tabular-nums text-[#ECE8DF]">
                   {activePuzzle.averageLichessElo}
                 </strong>
               </span>
               <span>
                 Eval{" "}
-                <strong className="font-mono-num text-[#ECE8DF]">
+                <strong className="tabular-nums text-[#ECE8DF]">
                   {formatEval(activePuzzle.eval)}
                 </strong>
               </span>
               <span>
-                <strong className="font-mono-num text-[#ECE8DF]">
+                <strong className="tabular-nums text-[#ECE8DF]">
                   {showPostRound
                     ? `${diffSummary.losingMovesCount}/${diffSummary.legalMovesCount}`
                     : diffSummary.legalMovesCount}
@@ -532,6 +668,8 @@ export default function App() {
                       <button
                         key={step}
                         onClick={() => {
+                          game.dismissDailyOverlay();
+                          if (game.dailyCompleted) setCompletedBoardInspected(true);
                           game.setInspectStep(step);
                           const pUci =
                             game.mode === "daily" &&
@@ -573,6 +711,8 @@ export default function App() {
                               (uci[4] as "q" | "r" | "b" | "n" | undefined) ?? "q"
                             );
                             if (evalRes.mateMove) {
+                              game.dismissDailyOverlay();
+                              if (game.dailyCompleted) setCompletedBoardInspected(true);
                               game.setInspectStep("mate");
                               game.showSequenceOnBoard(
                                 activePuzzle,
@@ -582,7 +722,7 @@ export default function App() {
                               );
                             }
                           }}
-                          className="rounded border border-[#302D28] bg-[#161512] hover:border-[#D94A3D]/60 px-1.5 py-0.5 font-mono-num text-[11px] text-[#ECE8DF] transition cursor-pointer"
+                          className="rounded border border-[#302D28] bg-[#161512] hover:border-[#D94A3D]/60 px-1.5 py-0.5 tabular-nums text-[11px] text-[#ECE8DF] transition cursor-pointer"
                         >
                           {san}??
                         </button>
@@ -612,6 +752,20 @@ export default function App() {
               </div>
             )}
           </div>
+
+          <div className="p-4 sm:p-5">
+            <LeaderboardPanel
+              mode={game.mode}
+              dateKey={game.dateKey}
+              dailyRounds={game.dailyRounds}
+              dailyResults={game.dailyResults}
+              activeRoundIdx={game.dailyRoundIdx}
+              playerName={playerName}
+              onPlayerNameChange={setPlayerName}
+              taScoreKey={game.taRecord.totalRuns}
+              compact
+            />
+          </div>
         </aside>
       </main>
 
@@ -621,7 +775,7 @@ export default function App() {
       />
 
       <DailySummaryModal
-        open={game.dailySummaryOpen}
+        open={game.dailySummaryOpen && !namePromptOpen}
         dailyNumber={game.dailyNumber}
         dateKey={game.dateKey}
         rounds={game.dailyRounds}
@@ -629,10 +783,12 @@ export default function App() {
         streak={game.dailyStreak}
         onClose={() => game.setDailySummaryOpen(false)}
         onSwitchToTimeAttack={() => game.switchMode("time-attack")}
+        onOpenLeaderboard={() => setLeaderboardOpen(true)}
       />
 
       <TimeAttackSummaryModal
-        open={game.taSummaryOpen}
+        open={game.taSummaryOpen && !namePromptOpen}
+        dateKey={game.dateKey}
         solvedCount={game.taSolvedCount}
         score={game.taScore}
         avgSolveSec={avgTaSolve}
@@ -640,7 +796,36 @@ export default function App() {
         missedPuzzle={game.taPuzzle}
         record={game.taRecord}
         onPlayAgain={game.startTimeAttack}
+        onOpenLeaderboard={() => setLeaderboardOpen(true)}
         onClose={() => game.setTaSummaryOpen(false)}
+      />
+
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+        initialMode={game.mode}
+        dateKey={game.dateKey}
+        dailyRounds={game.dailyRounds}
+        dailyResults={game.dailyResults}
+        initialDailyRoundIdx={game.dailyRoundIdx}
+        playerName={playerName}
+        onPlayerNameChange={setPlayerName}
+        taScoreKey={game.taRecord.totalRuns}
+      />
+
+      <NamePromptModal
+        open={namePromptOpen}
+        guestHandle={guestHandle}
+        onSave={(name) => {
+          const saved = savePlayerName(name);
+          setPlayerName(saved);
+          game.reattributeLastTimeAttackRun(saved);
+          setNamePromptOpen(false);
+        }}
+        onStayAnonymous={() => {
+          setPlayerName(dismissNamePrompt());
+          setNamePromptOpen(false);
+        }}
       />
     </div>
   );

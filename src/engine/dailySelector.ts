@@ -5,8 +5,8 @@ import type {
   SpeedTier,
 } from "../types/puzzle";
 
-export const DAILY_TOTAL_POINTS = 1000;
-export const DAILY_MIN_POINTS_PER_GAME = 50;
+export const DAILY_TOTAL_ELO = -2800;
+export const DAILY_MIN_ELO_PER_GAME = -100;
 export const DAILY_TAPER_END_SEC = 45;
 export const DAILY_GRACE_SEC = 1.5;
 
@@ -17,6 +17,92 @@ export interface SpeedTierInfo {
   bg: string;
   border: string;
   tile: string;
+}
+
+export interface EloTitleInfo {
+  title: string;
+  minAbsElo: number;
+  color: string;
+  bg: string;
+  border: string;
+}
+
+export const ELO_TITLES: ReadonlyArray<EloTitleInfo> = [
+  {
+    title: "Magnus",
+    minAbsElo: 2800,
+    color: "text-[#E8C547]",
+    bg: "bg-[#E8C547]/15",
+    border: "border-[#E8C547]/50",
+  },
+  {
+    title: "Super GM",
+    minAbsElo: 2700,
+    color: "text-[#E8C547]",
+    bg: "bg-[#E8C547]/12",
+    border: "border-[#E8C547]/45",
+  },
+  {
+    title: "GM",
+    minAbsElo: 2500,
+    color: "text-[#E08253]",
+    bg: "bg-[#E08253]/12",
+    border: "border-[#E08253]/45",
+  },
+  {
+    title: "IM",
+    minAbsElo: 2400,
+    color: "text-[#82B88C]",
+    bg: "bg-[#82B88C]/12",
+    border: "border-[#82B88C]/45",
+  },
+  {
+    title: "FM",
+    minAbsElo: 2300,
+    color: "text-[#7DB4D8]",
+    bg: "bg-[#7DB4D8]/12",
+    border: "border-[#7DB4D8]/45",
+  },
+  {
+    title: "NM",
+    minAbsElo: 2200,
+    color: "text-[#A895D6]",
+    bg: "bg-[#A895D6]/12",
+    border: "border-[#A895D6]/45",
+  },
+  {
+    title: "CM",
+    minAbsElo: 2000,
+    color: "text-[#A895D6]",
+    bg: "bg-[#A895D6]/10",
+    border: "border-[#A895D6]/35",
+  },
+  {
+    title: "Club",
+    minAbsElo: 1500,
+    color: "text-[#C8C2B6]",
+    bg: "bg-[#C8C2B6]/10",
+    border: "border-[#C8C2B6]/30",
+  },
+  {
+    title: "Novice",
+    minAbsElo: 0,
+    color: "text-[#9C968B]",
+    bg: "bg-[#9C968B]/10",
+    border: "border-[#9C968B]/30",
+  },
+];
+
+export function getDailyEloTitle(totalElo: number): EloTitleInfo {
+  const abs = Math.abs(totalElo);
+  return (
+    ELO_TITLES.find((entry) => abs >= entry.minAbsElo) ??
+    ELO_TITLES[ELO_TITLES.length - 1]
+  );
+}
+
+export function formatElo(elo: number): string {
+  return Math.round(elo).toLocaleString();
 }
 
 export const SPEED_TIER_META: Record<SpeedTier, SpeedTierInfo> = {
@@ -70,25 +156,25 @@ export function getSpeedTier(timeUsedSec: number): SpeedTier {
   return "FOUND";
 }
 
-export function calculateDailyRoundScore(
+export function calculateDailyRoundElo(
   timeUsedSec: number,
-  maxPoints: number
-): { points: number; tier: SpeedTier } {
+  maxElo: number
+): { elo: number; tier: SpeedTier } {
   const tier = getSpeedTier(timeUsedSec);
+  const maxMag = Math.abs(maxElo);
+  const minMag = Math.abs(DAILY_MIN_ELO_PER_GAME);
+
   if (timeUsedSec <= DAILY_GRACE_SEC) {
-    return { points: maxPoints, tier };
+    return { elo: -maxMag, tier };
   }
   if (timeUsedSec >= DAILY_TAPER_END_SEC) {
-    return { points: DAILY_MIN_POINTS_PER_GAME, tier };
+    return { elo: -minMag, tier };
   }
   const progress =
     (timeUsedSec - DAILY_GRACE_SEC) / (DAILY_TAPER_END_SEC - DAILY_GRACE_SEC);
-  const points = Math.round(
-    DAILY_MIN_POINTS_PER_GAME +
-      (maxPoints - DAILY_MIN_POINTS_PER_GAME) * (1 - progress)
-  );
+  const mag = Math.round(minMag + (maxMag - minMag) * (1 - progress));
   return {
-    points: Math.max(DAILY_MIN_POINTS_PER_GAME, Math.min(maxPoints, points)),
+    elo: -Math.max(minMag, Math.min(maxMag, mag)),
     tier,
   };
 }
@@ -137,22 +223,26 @@ const DAILY_SCORE_BANDS: ReadonlyArray<readonly [number, number]> = [
   [78, 99],  // Round 5: Hard-Diabolical
 ];
 
-export function allocateDailyMaxPoints(chosen: Puzzle[]): number[] {
-  // Base 50 floor per game + remaining 750 distributed by difficulty weight
-  const bonusPool = DAILY_TOTAL_POINTS - chosen.length * DAILY_MIN_POINTS_PER_GAME;
+export function allocateDailyMaxElo(chosen: Puzzle[]): number[] {
+  const totalMag = Math.abs(DAILY_TOTAL_ELO);
+  const minMag = Math.abs(DAILY_MIN_ELO_PER_GAME);
+  const bonusPool = totalMag - chosen.length * minMag;
   const weights = chosen.map((p) => 15 + p.difficultyScore);
   const weightSum = weights.reduce((a, b) => a + b, 0);
 
-  const rawAlloc = weights.map((w) =>
-    DAILY_MIN_POINTS_PER_GAME + Math.floor((bonusPool * w) / weightSum)
+  const rawAlloc = weights.map(
+    (w) => minMag + Math.floor((bonusPool * w) / weightSum)
   );
-  let remainder = DAILY_TOTAL_POINTS - rawAlloc.reduce((a, b) => a + b, 0);
-  // Assign remaining points starting from the hardest puzzle down
-  for (let i = rawAlloc.length - 1; remainder > 0; i = (i - 1 + rawAlloc.length) % rawAlloc.length) {
+  let remainder = totalMag - rawAlloc.reduce((a, b) => a + b, 0);
+  for (
+    let i = rawAlloc.length - 1;
+    remainder > 0;
+    i = (i - 1 + rawAlloc.length) % rawAlloc.length
+  ) {
     rawAlloc[i] += 1;
     remainder -= 1;
   }
-  return rawAlloc;
+  return rawAlloc.map((v) => -v);
 }
 
 export function buildDailyChallenge(
@@ -179,11 +269,11 @@ export function buildDailyChallenge(
 
   // Ensure monotonic difficulty order across the 5 daily puzzles
   selected.sort((a, b) => a.difficultyScore - b.difficultyScore);
-  const maxPointsList = allocateDailyMaxPoints(selected);
+  const maxEloList = allocateDailyMaxElo(selected);
 
   return selected.map((puzzle, idx) => ({
     roundIndex: idx,
-    maxPoints: maxPointsList[idx],
+    maxElo: maxEloList[idx],
     puzzle,
   }));
 }

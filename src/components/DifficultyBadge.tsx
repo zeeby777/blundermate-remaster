@@ -14,10 +14,9 @@ const TIER_COLORS: Record<DifficultyTier, string> = {
 
 export function DifficultyBadge({ tier, rating }: DifficultyBadgeProps) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium shrink-0">
+    <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium shrink-0">
       <span className={TIER_COLORS[tier]}>{tier}</span>
-      <span className="text-[#5E5951]">·</span>
-      <span className="font-mono-num text-[#ECE8DF]">{rating}</span>
+      <span className="tabular-nums text-[#ECE8DF]">{rating}</span>
     </span>
   );
 }
