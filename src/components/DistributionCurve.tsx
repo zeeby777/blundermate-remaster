@@ -17,7 +17,7 @@ export function DistributionCurve({
 
   const width = 360;
   const padX = 8;
-  const padTop = 14;
+  const padTop = 16;
   const padBottom = 18;
   const plotW = width - padX * 2;
   const plotH = height - padTop - padBottom;
@@ -137,6 +137,24 @@ export function DistributionCurve({
           />
         )}
 
+        <line
+          x1={padX}
+          y1={padTop}
+          x2={padX}
+          y2={baselineY}
+          stroke="#302D28"
+          strokeWidth="1"
+        />
+        <text
+          x={padX + 4}
+          y={padTop - 4}
+          textAnchor="start"
+          fill="#787268"
+          fontSize="9"
+          fontFamily="inherit"
+        >
+          Players
+        </text>
         <line
           x1={padX}
           y1={baselineY}

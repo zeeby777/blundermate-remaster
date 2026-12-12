@@ -7,6 +7,7 @@ import type {
 
 export const DAILY_TOTAL_ELO = -2800;
 export const DAILY_MIN_ELO_PER_GAME = -100;
+export const DAILY_WRONG_PENALTY_ELO = 100;
 export const DAILY_TAPER_END_SEC = 35;
 export const DAILY_GRACE_SEC = 1.5;
 
@@ -29,63 +30,63 @@ export interface EloTitleInfo {
 
 export const ELO_TITLES: ReadonlyArray<EloTitleInfo> = [
   {
-    title: "Magnus",
+    title: "Anti-Magnus",
     minAbsElo: 2800,
     color: "text-[#E8C547]",
     bg: "bg-[#E8C547]/15",
     border: "border-[#E8C547]/50",
   },
   {
-    title: "Super GM",
+    title: "Super Anti-GM",
     minAbsElo: 2700,
     color: "text-[#E8C547]",
     bg: "bg-[#E8C547]/12",
     border: "border-[#E8C547]/45",
   },
   {
-    title: "GM",
+    title: "Anti-GM",
     minAbsElo: 2500,
     color: "text-[#E08253]",
     bg: "bg-[#E08253]/12",
     border: "border-[#E08253]/45",
   },
   {
-    title: "IM",
-    minAbsElo: 2400,
+    title: "Anti-IM",
+    minAbsElo: 2300,
     color: "text-[#82B88C]",
     bg: "bg-[#82B88C]/12",
     border: "border-[#82B88C]/45",
   },
   {
-    title: "FM",
-    minAbsElo: 2300,
+    title: "Anti-FM",
+    minAbsElo: 2200,
     color: "text-[#7DB4D8]",
     bg: "bg-[#7DB4D8]/12",
     border: "border-[#7DB4D8]/45",
   },
   {
-    title: "NM",
-    minAbsElo: 2200,
+    title: "Anti-NM",
+    minAbsElo: 2100,
     color: "text-[#A895D6]",
     bg: "bg-[#A895D6]/12",
     border: "border-[#A895D6]/45",
   },
   {
-    title: "CM",
-    minAbsElo: 2000,
+    title: "Matchfixer",
+    minAbsElo: 1800,
     color: "text-[#A895D6]",
     bg: "bg-[#A895D6]/10",
     border: "border-[#A895D6]/35",
   },
   {
-    title: "Club",
+    title: "Sandbagger",
     minAbsElo: 1500,
     color: "text-[#C8C2B6]",
     bg: "bg-[#C8C2B6]/10",
     border: "border-[#C8C2B6]/30",
   },
   {
-    title: "Novice",
+    title: "Good Player",
     minAbsElo: 0,
     color: "text-[#9C968B]",
     bg: "bg-[#9C968B]/10",
@@ -102,7 +103,8 @@ export function getDailyEloTitle(totalElo: number): EloTitleInfo {
 }
 
 export function formatElo(elo: number): string {
-  return Math.round(elo).toLocaleString();
+  const rounded = Math.round(elo);
+  return rounded > 0 ? `+${rounded.toLocaleString()}` : rounded.toLocaleString();
 }
 
 export const SPEED_TIER_META: Record<SpeedTier, SpeedTierInfo> = {
@@ -116,11 +118,11 @@ export const SPEED_TIER_META: Record<SpeedTier, SpeedTierInfo> = {
   },
   SHARP: {
     tier: "SHARP",
-    color: "text-[#82B88C]",
-    bar: "bg-[#82B88C]",
-    bg: "bg-[#82B88C]/12",
-    border: "border-[#82B88C]/45",
-    tile: "🟩",
+    color: "text-[#A895D6]",
+    bar: "bg-[#A895D6]",
+    bg: "bg-[#A895D6]/12",
+    border: "border-[#A895D6]/45",
+    tile: "🟪",
   },
   CLEAN: {
     tier: "CLEAN",
@@ -129,14 +131,16 @@ export const SPEED_TIER_META: Record<SpeedTier, SpeedTierInfo> = {
     bg: "bg-[#7DB4D8]/12",
     border: "border-[#7DB4D8]/45",
     tile: "🟦",
+
   },
   STEADY: {
     tier: "STEADY",
-    color: "text-[#A895D6]",
-    bar: "bg-[#A895D6]",
-    bg: "bg-[#A895D6]/12",
-    border: "border-[#A895D6]/45",
-    tile: "🟪",
+    color: "text-[#82B88C]",
+    bar: "bg-[#82B88C]",
+    bg: "bg-[#82B88C]/12",
+    border: "border-[#82B88C]/45",
+    tile: "🟩",
+
   },
   FOUND: {
     tier: "FOUND",
@@ -179,7 +183,7 @@ export function calculateDailyRoundElo(
   };
 }
 
-const EPOCH_DATE = new Date("2026-12-07T00:00:00");
+const EPOCH_UTC_MS = Date.UTC(2026, 11, 7);
 
 export function getLocalDateKey(date = new Date()): string {
   const y = date.getFullYear();
@@ -190,8 +194,8 @@ export function getLocalDateKey(date = new Date()): string {
 
 export function getDailyNumber(dateKey: string): number {
   const [y, m, d] = dateKey.split("-").map(Number);
-  const target = new Date(y, m - 1, d);
-  const diffDays = Math.floor((target.getTime() - EPOCH_DATE.getTime()) / 86_400_000);
+  const targetUtcMs = Date.UTC(y, m - 1, d);
+  const diffDays = Math.round((targetUtcMs - EPOCH_UTC_MS) / 86_400_000);
   return Math.max(1, diffDays + 1);
 }
 

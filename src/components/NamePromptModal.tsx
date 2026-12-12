@@ -34,7 +34,7 @@ export function NamePromptModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-xs text-[#9C968B] leading-relaxed">
-          Optional display name for the leaderboard, or stay as{" "}
+          Choose your leaderboard nickname or stay as {" "}
           <span className="tabular-nums text-[#ECE8DF]">{guestHandle}</span>.
         </p>
 

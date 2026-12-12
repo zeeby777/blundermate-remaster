@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import puzzlesData from "../data/puzzles.json";
+import puzzlesData from "../../server/data/puzzles.json";
 import type { Puzzle } from "../types/puzzle";
 import {
   buildDailyChallenge,
@@ -66,15 +66,15 @@ describe("dailySelector", () => {
     expect(getSpeedTier(25.0)).toBe("STEADY");
     expect(getSpeedTier(45.0)).toBe("FOUND");
 
-    expect(getDailyEloTitle(-2800).title).toBe("Magnus");
-    expect(getDailyEloTitle(-2720).title).toBe("Super GM");
-    expect(getDailyEloTitle(-2550).title).toBe("GM");
-    expect(getDailyEloTitle(-2420).title).toBe("IM");
-    expect(getDailyEloTitle(-2310).title).toBe("FM");
-    expect(getDailyEloTitle(-2210).title).toBe("NM");
-    expect(getDailyEloTitle(-2050).title).toBe("CM");
-    expect(getDailyEloTitle(-1600).title).toBe("Club");
-    expect(getDailyEloTitle(-900).title).toBe("Novice");
+    expect(getDailyEloTitle(-2800).title).toBe("Anti-Magnus");
+    expect(getDailyEloTitle(-2720).title).toBe("Super Anti-GM");
+    expect(getDailyEloTitle(-2550).title).toBe("Anti-GM");
+    expect(getDailyEloTitle(-2350).title).toBe("Anti-IM");
+    expect(getDailyEloTitle(-2210).title).toBe("Anti-FM");
+    expect(getDailyEloTitle(-2120).title).toBe("Anti-NM");
+    expect(getDailyEloTitle(-1850).title).toBe("Matchfixer");
+    expect(getDailyEloTitle(-1600).title).toBe("Sandbagger");
+    expect(getDailyEloTitle(-900).title).toBe("Good Player");
   });
 
   it("computes daily number and time attack bonuses", () => {

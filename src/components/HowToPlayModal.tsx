@@ -2,6 +2,7 @@ import {
   DAILY_MIN_ELO_PER_GAME,
   DAILY_TAPER_END_SEC,
   DAILY_TOTAL_ELO,
+  DAILY_WRONG_PENALTY_ELO,
   ELO_TITLES,
   formatElo,
   SPEED_TIER_META,
@@ -26,7 +27,7 @@ const ROUND_TIERS = [
   { meta: SPEED_TIER_META.FOUND, label: "Found", cutoff: "> 30s" },
 ];
 
-const DISPLAY_TITLES = ELO_TITLES.filter((t) => t.minAbsElo >= 2000);
+const DISPLAY_TITLES = ELO_TITLES.filter((t) => t.minAbsElo >= 1500);
 
 export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
   return (
@@ -53,7 +54,11 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
             tapering over{" "}
             <span className="tabular-nums">{DAILY_TAPER_END_SEC}</span> seconds to
             a <span className="tabular-nums">{DAILY_MIN_ELO_PER_GAME}</span>{" "}
-            floor per game with no game over.
+            floor per game with no game over. Wrong moves add{" "}
+            <span className="tabular-nums text-[#60A5FA]">
+              {formatElo(DAILY_WRONG_PENALTY_ELO)} Elo
+            </span>
+            .
           </p>
 
           <div className="grid grid-cols-5 gap-2 pt-1 text-center text-xs">
@@ -67,7 +72,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
             ))}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1.5 pt-1 text-xs">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 pt-1 text-xs">
             {DISPLAY_TITLES.map((t) => (
               <div
                 key={t.title}

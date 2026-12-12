@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import puzzlesData from "../data/puzzles.json";
+import puzzlesData from "../../server/data/puzzles.json";
 import type { DailyRoundResult, Puzzle } from "../types/puzzle";
 import { buildDailyChallenge, calculateDailyRoundElo } from "./dailySelector";
 import {
@@ -31,20 +31,31 @@ describe("leaderboard & curve calibration", () => {
       wrongAttempts: 0,
     };
 
-    const lb = buildPuzzleLeaderboard(cfg.puzzle, playerRes, "Karol");
+    const lb = buildPuzzleLeaderboard(cfg.puzzle, playerRes, "Karol", [], cfg.maxElo);
     expect(lb.isEstimated).toBe(true);
     expect(lb.entries).toHaveLength(1);
     expect(lb.entries[0].name).toBe("Karol");
     expect(lb.curve).toHaveLength(36);
-    expect(lb.betterThanPct).toBeGreaterThan(90);
+    expect(lb.betterThanPct).toBeGreaterThan(75);
 
-    const slow = calculateDailyRoundElo(38, cfg.maxElo);
+    const penalized = buildPuzzleLeaderboard(
+      cfg.puzzle,
+      { ...playerRes, elo: fast.elo + 200, wrongAttempts: 2 },
+      "Karol",
+      [],
+      cfg.maxElo
+    );
+    expect(penalized.betterThanPct!).toBeLessThan(lb.betterThanPct!);
+
+    const slow = calculateDailyRoundElo(34, cfg.maxElo);
     const slowLb = buildPuzzleLeaderboard(
       cfg.puzzle,
-      { ...playerRes, timeUsedSec: 38, elo: slow.elo, tier: slow.tier },
-      "Karol"
+      { ...playerRes, timeUsedSec: 34, elo: slow.elo, tier: slow.tier },
+      "Karol",
+      [],
+      cfg.maxElo
     );
-    expect(slowLb.betterThanPct!).toBeLessThan(20);
+    expect(slowLb.betterThanPct!).toBeLessThan(25);
   });
 
   it("switches to real data and smooths the curve once 5 real players exist", () => {

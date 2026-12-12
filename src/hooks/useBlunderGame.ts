@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { Square } from "chess.js";
 import type {
   DailyDayProgress,
+  DailyRoundConfig,
   DailyRoundResult,
   GameMode,
   Puzzle,
@@ -16,18 +17,26 @@ import {
   replayUciSequence,
 } from "../engine/chessLogic";
 import {
-  buildDailyChallenge,
   calculateDailyRoundElo,
+  DAILY_WRONG_PENALTY_ELO,
   getDailyNumber,
   getLocalDateKey,
   getSpeedTier,
   getTimeAttackBonus,
-  pickTimeAttackPuzzle,
 } from "../engine/dailySelector";
 import { soundEngine } from "../engine/sound";
 import {
+  fetchTimeAttackBatch,
+  submitDailyRoundApi,
+  submitTimeAttackRunApi,
+  syncPlayerNameApi,
+} from "../engine/api";
+import {
   computeDailyStreak,
+  getDeviceId,
+  getIsoWeekKey,
   loadDailyStore,
+  loadPlayerName,
   loadTimeAttackRecord,
   saveDailyDay,
   saveTimeAttackPeriodRun,
@@ -86,16 +95,15 @@ function getPathForMode(mode: GameMode): string {
   return mode === "time-attack" ? "/time-attack" : "/daily";
 }
 
-export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
+export function useBlunderGame(
+  dailyRounds: DailyRoundConfig[],
+  modalOpen: boolean
+) {
   const [mode, setMode] = useState<GameMode>(() => getModeFromPathname());
 
   // Daily setup
   const dateKey = useMemo(() => getLocalDateKey(), []);
   const dailyNumber = useMemo(() => getDailyNumber(dateKey), [dateKey]);
-  const dailyRounds = useMemo(
-    () => buildDailyChallenge(puzzles, dateKey),
-    [puzzles, dateKey]
-  );
 
   const initialStore = useMemo(() => loadDailyStore().days[dateKey], [dateKey]);
 
@@ -120,12 +128,12 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
   );
   const [dailySummaryOpen, setDailySummaryOpen] = useState(false);
 
-  // Time Attack setup
+  // Time Attack setup (streamed in small batches from backend)
   const seenIdsRef = useRef<Set<string>>(new Set());
+  const taQueueRef = useRef<Puzzle[]>([]);
+  const taFetchingRef = useRef(false);
   const [taPhase, setTaPhase] = useState<TimeAttackPhase>("ready");
-  const [taPuzzle, setTaPuzzle] = useState<Puzzle>(() =>
-    pickTimeAttackPuzzle(puzzles, seenIdsRef.current, 0)
-  );
+  const [taPuzzle, setTaPuzzle] = useState<Puzzle | null>(null);
   const [taSolvedCount, setTaSolvedCount] = useState(0);
   const [taScore, setTaScore] = useState(0);
   const [taSolveTimes, setTaSolveTimes] = useState<number[]>([]);
@@ -143,10 +151,7 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
 
   // Shared board & feedback state
   const [boardView, setBoardView] = useState<BoardDisplayState>(() => ({
-    fen:
-      mode === "time-attack"
-        ? taPuzzle.fen
-        : dailyRounds[dailyRoundIdx].puzzle.fen,
+    fen: dailyRounds[dailyRoundIdx].puzzle.fen,
     arrows: [],
     highlights: {},
   }));
@@ -155,7 +160,12 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
   const [shakeKey, setShakeKey] = useState(0);
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
   const [deltaToast, setDeltaToast] = useState<DeltaToast | null>(null);
+  const [wrongMoveToast, setWrongMoveToast] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
   const [tierFlash, setTierFlash] = useState<TierFlashData | null>(null);
+  const [leaderboardVersion, setLeaderboardVersion] = useState(0);
 
   const animTimeoutRef = useRef<number | null>(null);
   const flashTimeoutRef = useRef<number | null>(null);
@@ -200,7 +210,53 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
   );
 
   const activePuzzle =
-    mode === "daily" ? dailyRounds[dailyRoundIdx].puzzle : taPuzzle;
+    mode === "daily"
+      ? dailyRounds[dailyRoundIdx].puzzle
+      : (taPuzzle ?? dailyRounds[0].puzzle);
+
+  const enqueueTaBatch = useCallback(
+    async (targetSolvedCount: number, limit = 8): Promise<Puzzle[]> => {
+      if (taFetchingRef.current) return [];
+      taFetchingRef.current = true;
+      try {
+        const excludeIds = Array.from(seenIdsRef.current).slice(-200);
+        const batch = await fetchTimeAttackBatch({
+          solvedCount: targetSolvedCount,
+          excludeIds,
+          limit,
+        });
+        if (!batch || batch.length === 0) return [];
+        const queuedIds = new Set(taQueueRef.current.map((p) => p.id));
+        const fresh = batch.filter(
+          (p) => !seenIdsRef.current.has(p.id) && !queuedIds.has(p.id)
+        );
+        const toAdd = fresh.length > 0 ? fresh : batch;
+        taQueueRef.current.push(...toAdd);
+        return toAdd;
+      } finally {
+        taFetchingRef.current = false;
+      }
+    },
+    []
+  );
+
+  // Lazily fetch initial Time Attack batch only when in Time Attack mode
+  useEffect(() => {
+    if (mode !== "time-attack" || taPuzzle) return;
+    let cancelled = false;
+    void enqueueTaBatch(0, 8).then(() => {
+      if (cancelled) return;
+      const first = taQueueRef.current.shift();
+      if (first) {
+        seenIdsRef.current.add(first.id);
+        setTaPuzzle(first);
+        setBoardView({ fen: first.fen, arrows: [], highlights: {} });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, taPuzzle, enqueueTaBatch]);
 
   const triggerDelta = useCallback(
     (text: string, tone: DeltaToast["tone"]) => {
@@ -275,15 +331,27 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
         if (completed) {
           setDailyCompleted(true);
           setDailyStreak(computeDailyStreak(dateKey));
-          window.setTimeout(() => {
-            setDailyOverlayVisible(false);
-            setDailySummaryOpen(true);
-          }, 1500);
+          setDailyOverlayVisible(false);
+          setDailySummaryOpen(true);
         }
         return next;
       });
       setDailyPhase("round_end");
       setInspectStep("mate");
+      void submitDailyRoundApi({
+        dateKey,
+        roundIndex: dailyRoundIdx,
+        puzzleId: result.puzzleId,
+        deviceId: getDeviceId(),
+        playerName: loadPlayerName(),
+        solved: result.solved,
+        timeUsedSec: result.timeUsedSec,
+        elo: result.elo,
+        tier: result.tier,
+        wrongAttempts: result.wrongAttempts,
+      }).then((ok) => {
+        if (ok) setLeaderboardVersion((v) => v + 1);
+      });
     },
     [dailyRoundIdx, dateKey, dailyNumber]
   );
@@ -308,21 +376,36 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
       hardestRating: taHardestSolved?.difficultyRating ?? 0,
     });
     if (taScore > 0) {
-      lastTaRunIdRef.current = saveTimeAttackPeriodRun(dateKey, {
+      const runId = saveTimeAttackPeriodRun(dateKey, {
         solvedCount: taSolvedCount,
         score: taScore,
         avgSolveSec: avg,
+      });
+      lastTaRunIdRef.current = runId;
+      void submitTimeAttackRunApi({
+        id: runId,
+        dateKey,
+        weekKey: getIsoWeekKey(dateKey),
+        deviceId: getDeviceId(),
+        playerName: loadPlayerName(),
+        solvedCount: taSolvedCount,
+        score: taScore,
+        avgSolveSec: avg,
+      }).then((ok) => {
+        if (ok) setLeaderboardVersion((v) => v + 1);
       });
     }
     setTaRecord(updated);
     setTaSummaryOpen(true);
     setInspectStep("mate");
-    showSequenceOnBoard(
-      taPuzzle,
-      taPuzzle.bestHintMove,
-      taPuzzle.bestHintMate,
-      "mate"
-    );
+    if (taPuzzle) {
+      showSequenceOnBoard(
+        taPuzzle,
+        taPuzzle.bestHintMove,
+        taPuzzle.bestHintMate,
+        "mate"
+      );
+    }
   }, [
     clearAnimTimer,
     clearFlash,
@@ -424,13 +507,45 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
     [clearFlash, dailyCompleted, dailyResults, dailyRoundIdx]
   );
 
-  const startTimeAttack = useCallback(() => {
+  const takeNextTaPuzzle = useCallback(
+    (solvedSoFar: number): Puzzle | null => {
+      let nextPuzzle = taQueueRef.current.shift() ?? null;
+      if (!nextPuzzle && taQueueRef.current.length === 0) {
+        void enqueueTaBatch(solvedSoFar, 8);
+        return null;
+      }
+      if (nextPuzzle) {
+        seenIdsRef.current.add(nextPuzzle.id);
+      }
+      if (taQueueRef.current.length <= 4) {
+        void enqueueTaBatch(solvedSoFar + taQueueRef.current.length, 8);
+      }
+      return nextPuzzle;
+    },
+    [enqueueTaBatch]
+  );
+
+  const startTimeAttack = useCallback(async () => {
     clearAnimTimer();
     clearFlash();
     lastTaRunIdRef.current = null;
     seenIdsRef.current = new Set();
-    const first = pickTimeAttackPuzzle(puzzles, seenIdsRef.current, 0);
+
+    let first = taQueueRef.current.shift() ?? null;
+    if (!first) {
+      await enqueueTaBatch(0, 8);
+      first = taQueueRef.current.shift() ?? null;
+    }
+    if (!first && taPuzzle) {
+      first = taPuzzle;
+    }
+    if (!first) return;
+
     seenIdsRef.current.add(first.id);
+    if (taQueueRef.current.length <= 4) {
+      void enqueueTaBatch(taQueueRef.current.length, 8);
+    }
+
     setTaPuzzle(first);
     setClock(TIME_ATTACK_START_SEC);
     setTaSolvedCount(0);
@@ -446,7 +561,7 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
     setBoardView({ fen: first.fen, arrows: [], highlights: {} });
     setTaPuzzleStartAt(performance.now());
     setTaPhase("playing");
-  }, [clearAnimTimer, clearFlash, puzzles, setClock, taPhase]);
+  }, [clearAnimTimer, clearFlash, enqueueTaBatch, setClock, taPhase, taPuzzle]);
 
   const applyMode = useCallback(
     (nextMode: GameMode, pushHistory: boolean) => {
@@ -477,7 +592,9 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
           setTaPhase("ready");
         }
         setClock(TIME_ATTACK_START_SEC);
-        setBoardView({ fen: taPuzzle.fen, arrows: [], highlights: {} });
+        if (taPuzzle) {
+          setBoardView({ fen: taPuzzle.fen, arrows: [], highlights: {} });
+        }
       }
     },
     [
@@ -490,7 +607,7 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
       dailyRounds,
       setClock,
       taPhase,
-      taPuzzle.fen,
+      taPuzzle,
     ]
   );
 
@@ -575,7 +692,11 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
         if (mode === "daily") {
           const cfg = dailyRounds[dailyRoundIdx];
           const timeUsed = Math.max(0.1, clockSecRef.current);
-          const { elo, tier } = calculateDailyRoundElo(timeUsed, cfg.maxElo);
+          const { elo: baseElo, tier } = calculateDailyRoundElo(
+            timeUsed,
+            cfg.maxElo
+          );
+          const elo = baseElo + dailyWrongAttempts * DAILY_WRONG_PENALTY_ELO;
 
           setFeedback({
             text: `${playerSan}?? → ${mateSan}`,
@@ -595,7 +716,9 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
             mateMoveSan: mateSan,
           });
           animateMateOnBoard(evalResult.afterMateFen, mateFrom, mateTo, () => {
-            setDailyOverlayVisible(true);
+            if (dailyRoundIdx < 4) {
+              setDailyOverlayVisible(true);
+            }
           });
         } else {
           const solveSec = Math.max(0.2, (performance.now() - taPuzzleStartAt) / 1000);
@@ -634,17 +757,29 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
               });
             },
             () => {
-              const nextPuzzle = pickTimeAttackPuzzle(
-                puzzles,
-                seenIdsRef.current,
-                nextSolved
-              );
-              seenIdsRef.current.add(nextPuzzle.id);
-              setPuzzleNonce((n) => n + 1);
-              setTaPuzzle(nextPuzzle);
-              setBoardView({ fen: nextPuzzle.fen, arrows: [], highlights: {} });
-              setTaPuzzleStartAt(performance.now());
-              setTaPhase("playing");
+              const nextPuzzle = takeNextTaPuzzle(nextSolved);
+              if (nextPuzzle) {
+                setPuzzleNonce((n) => n + 1);
+                setTaPuzzle(nextPuzzle);
+                setBoardView({ fen: nextPuzzle.fen, arrows: [], highlights: {} });
+                setTaPuzzleStartAt(performance.now());
+                setTaPhase("playing");
+              } else {
+                void enqueueTaBatch(nextSolved, 8).then(() => {
+                  const fetched = takeNextTaPuzzle(nextSolved);
+                  if (fetched) {
+                    setPuzzleNonce((n) => n + 1);
+                    setTaPuzzle(fetched);
+                    setBoardView({
+                      fen: fetched.fen,
+                      arrows: [],
+                      highlights: {},
+                    });
+                    setTaPuzzleStartAt(performance.now());
+                    setTaPhase("playing");
+                  }
+                });
+              }
             }
           );
         }
@@ -655,12 +790,17 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
       soundEngine.playWrong();
       setShakeKey((k) => k + 1);
       setFeedback({
-        text: `${evalResult.moveSan ?? "Move"} — not M1`,
+        text: `${evalResult.moveSan ?? "Move"} - not M1`,
         tone: "bad",
       });
 
       if (mode === "daily") {
         setDailyWrongAttempts((w) => w + 1);
+        setWrongMoveToast({
+          id: Date.now() + Math.random(),
+          text: `+${DAILY_WRONG_PENALTY_ELO} elo`,
+        });
+        triggerDelta(`+${DAILY_WRONG_PENALTY_ELO} elo`, "bad");
       } else {
         triggerDelta(`-${TA_WRONG_PENALTY_SEC}s`, "bad");
         const remaining = adjustClock(-TA_WRONG_PENALTY_SEC);
@@ -686,7 +826,8 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
       taPuzzleStartAt,
       taSolvedCount,
       adjustClock,
-      puzzles,
+      takeNextTaPuzzle,
+      enqueueTaBatch,
       finalizeTimeAttack,
     ]
   );
@@ -707,12 +848,14 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
       puzzleId: cfg.puzzle.id,
       solved: false,
       timeUsedSec: Number(timeUsed.toFixed(2)),
-      elo: 0,
+      elo: dailyWrongAttempts * DAILY_WRONG_PENALTY_ELO,
       maxElo: cfg.maxElo,
       tier: "FOUND",
       wrongAttempts: dailyWrongAttempts,
     });
-    setDailyOverlayVisible(true);
+    if (dailyRoundIdx < 4) {
+      setDailyOverlayVisible(true);
+    }
   }, [
     mode,
     dailyPhase,
@@ -736,20 +879,31 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
     adjustClock(-TA_SKIP_COST_SEC);
     triggerDelta(`-${TA_SKIP_COST_SEC}s`, "neutral");
     const hintSan = formatUciAsSan(activePuzzle.fen, activePuzzle.bestHintMove);
-    const nextPuzzle = pickTimeAttackPuzzle(
-      puzzles,
-      seenIdsRef.current,
-      taSolvedCount
-    );
-    seenIdsRef.current.add(nextPuzzle.id);
-    setPuzzleNonce((n) => n + 1);
-    setTaPuzzle(nextPuzzle);
-    setBoardView({ fen: nextPuzzle.fen, arrows: [], highlights: {} });
-    setTaPuzzleStartAt(performance.now());
-    setFeedback({
-      text: `Skipped (${hintSan}?? was a blunder)`,
-      tone: "neutral",
-    });
+    const nextPuzzle = takeNextTaPuzzle(taSolvedCount);
+    if (nextPuzzle) {
+      setPuzzleNonce((n) => n + 1);
+      setTaPuzzle(nextPuzzle);
+      setBoardView({ fen: nextPuzzle.fen, arrows: [], highlights: {} });
+      setTaPuzzleStartAt(performance.now());
+      setFeedback({
+        text: `Skipped (${hintSan}?? was a blunder)`,
+        tone: "neutral",
+      });
+    } else {
+      void enqueueTaBatch(taSolvedCount, 8).then(() => {
+        const fetched = takeNextTaPuzzle(taSolvedCount);
+        if (fetched) {
+          setPuzzleNonce((n) => n + 1);
+          setTaPuzzle(fetched);
+          setBoardView({ fen: fetched.fen, arrows: [], highlights: {} });
+          setTaPuzzleStartAt(performance.now());
+          setFeedback({
+            text: `Skipped (${hintSan}?? was a blunder)`,
+            tone: "neutral",
+          });
+        }
+      });
+    }
   }, [
     taPhase,
     clockSecRef,
@@ -758,7 +912,8 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
     adjustClock,
     triggerDelta,
     activePuzzle,
-    puzzles,
+    takeNextTaPuzzle,
+    enqueueTaBatch,
     taSolvedCount,
   ]);
 
@@ -800,11 +955,22 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
     startTimeAttack,
   ]);
 
-  const reattributeLastTimeAttackRun = useCallback((name: string) => {
-    if (lastTaRunIdRef.current) {
-      updateTimeAttackRunPlayerName(lastTaRunIdRef.current, name);
-    }
-  }, []);
+  const syncLeaderboardName = useCallback(
+    (name: string) => {
+      if (lastTaRunIdRef.current) {
+        updateTimeAttackRunPlayerName(lastTaRunIdRef.current, name);
+      }
+      void syncPlayerNameApi({
+        deviceId: getDeviceId(),
+        playerName: name,
+        dateKey,
+        lastTaRunId: lastTaRunIdRef.current ?? undefined,
+      }).then((ok) => {
+        if (ok) setLeaderboardVersion((v) => v + 1);
+      });
+    },
+    [dateKey]
+  );
 
   return {
     mode,
@@ -818,6 +984,7 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
     dailyPhase,
     dailyOverlayVisible,
     dismissDailyOverlay: () => setDailyOverlayVisible(false),
+    dailyWrongAttempts,
     dailyStreak,
     dailySummaryOpen,
     setDailySummaryOpen,
@@ -836,7 +1003,8 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
     taLastFeedback,
     startTimeAttack,
     skipTimeAttack,
-    reattributeLastTimeAttackRun,
+    syncLeaderboardName,
+    leaderboardVersion,
     activePuzzle,
     puzzleNonce,
     boardView,
@@ -846,6 +1014,7 @@ export function useBlunderGame(puzzles: Puzzle[], modalOpen: boolean) {
     shakeKey,
     feedback,
     deltaToast,
+    wrongMoveToast,
     tierFlash,
     clockSec,
     attemptMove,

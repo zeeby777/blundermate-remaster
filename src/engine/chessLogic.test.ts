@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
-import puzzlesData from "../data/puzzles.json";
+import puzzlesData from "../../server/data/puzzles.json";
 import type { Puzzle } from "../types/puzzle";
 import {
   evaluateBlunderMove,

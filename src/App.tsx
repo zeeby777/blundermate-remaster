@@ -11,20 +11,22 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import rawPuzzles from "./data/puzzles.json";
-import type { Puzzle } from "./types/puzzle";
+import type { DailyRoundConfig } from "./types/puzzle";
 import {
   evaluateBlunderMove,
   formatEval,
   formatUciAsSan,
   getDifficultySummary,
 } from "./engine/chessLogic";
+import { fetchDailyPuzzles } from "./engine/api";
 import {
   calculateDailyRoundElo,
   DAILY_MIN_ELO_PER_GAME,
   DAILY_TAPER_END_SEC,
+  DAILY_WRONG_PENALTY_ELO,
   formatElo,
   getDailyEloTitle,
+  getLocalDateKey,
   getTimeAttackBonus,
   SPEED_TIER_META,
 } from "./engine/dailySelector";
@@ -57,9 +59,79 @@ import { HowToPlayModal } from "./components/HowToPlayModal";
 import { DailySummaryModal } from "./components/DailySummaryModal";
 import { TimeAttackSummaryModal } from "./components/TimeAttackSummaryModal";
 
-const ALL_PUZZLES = rawPuzzles as Puzzle[];
-
 export default function App() {
+  const [dailyRounds, setDailyRounds] = useState<DailyRoundConfig[] | null>(
+    null
+  );
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadFailed(false);
+    const dateKey = getLocalDateKey();
+    fetchDailyPuzzles(dateKey)
+      .then((res) => {
+        if (!cancelled) {
+          if (res && res.rounds.length === 5) {
+            setDailyRounds(res.rounds);
+          } else {
+            setLoadFailed(true);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadFailed(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [retryNonce]);
+
+  if (!dailyRounds) {
+    return (
+      <div className="min-h-screen bg-[#161512] text-[#ECE8DF] flex flex-col">
+        <header className="border-b border-[#2B2823] bg-[#1B1A16]">
+          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center gap-2 sm:gap-2.5">
+            <BrandMark />
+            <span className="hidden sm:inline font-semibold tracking-tight text-base text-[#ECE8DF]">
+              BLUNDERMATE
+            </span>
+          </div>
+        </header>
+        <main className="flex-1 flex items-center justify-center p-4">
+          {loadFailed ? (
+            <div className="rounded-lg bg-[#201E1B] border border-[#2D2A25] p-6 text-center space-y-3">
+              <div className="text-sm text-[#ECE8DF]">
+                Could not connect to puzzle server.
+              </div>
+              <button
+                onClick={() => setRetryNonce((n) => n + 1)}
+                className="rounded bg-[#6D914E] hover:bg-[#7AA058] text-white font-semibold px-4 py-2 text-sm transition cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <div className="w-full max-w-[420px] aspect-square rounded-lg bg-[#201E1B] border border-[#2D2A25] flex items-center justify-center text-sm text-[#9C968B]">
+              Loading puzzles...
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  return <BlundermateArena dailyRounds={dailyRounds} />;
+}
+
+function BlundermateArena({
+  dailyRounds,
+}: {
+  dailyRounds: DailyRoundConfig[];
+}) {
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [namePromptOpen, setNamePromptOpen] = useState(false);
@@ -73,7 +145,7 @@ export default function App() {
   });
 
   const game = useBlunderGame(
-    ALL_PUZZLES,
+    dailyRounds,
     howToPlayOpen || leaderboardOpen || namePromptOpen
   );
 
@@ -83,6 +155,11 @@ export default function App() {
         ? "Daily • Blundermate"
         : "Time Attack • Blundermate";
   }, [game.mode]);
+
+  const handlePlayerNameChange = (name: string) => {
+    setPlayerName(name);
+    game.syncLeaderboardName(name);
+  };
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -118,22 +195,6 @@ export default function App() {
     }
   }, [game.mode]);
 
-  useEffect(() => {
-    if (hasPromptedName()) return;
-    if (game.mode === "daily" && game.dailyCompleted) {
-      const timer = window.setTimeout(() => {
-        if (!hasPromptedName()) setNamePromptOpen(true);
-      }, 1500);
-      return () => window.clearTimeout(timer);
-    }
-    if (
-      game.mode === "time-attack" &&
-      game.taPhase === "gameover" &&
-      game.taScore > 0
-    ) {
-      setNamePromptOpen(true);
-    }
-  }, [game.mode, game.dailyCompleted, game.taPhase, game.taScore]);
   const dailyTotalElo = game.dailyResults.reduce(
     (sum, r) => sum + (r?.elo ?? 0),
     0
@@ -146,6 +207,10 @@ export default function App() {
       : game.clockSec,
     currentDailyRound.maxElo
   );
+  const liveDailyNetElo =
+    game.dailyPhase === "round_end" && currentDailyResult
+      ? currentDailyResult.elo
+      : liveDailyScore.elo + game.dailyWrongAttempts * DAILY_WRONG_PENALTY_ELO;
 
   const isRoundSkipped =
     game.mode === "daily" &&
@@ -323,6 +388,7 @@ export default function App() {
               shakeKey={game.shakeKey}
               highlightSquares={game.boardView.highlights}
               arrows={game.boardView.arrows}
+              wrongMoveEvent={game.wrongMoveToast}
               onAttemptMove={game.attemptMove}
             />
 
@@ -393,11 +459,13 @@ export default function App() {
               {game.mode === "daily" && game.dailyPhase === "playing" && (
                 <button
                   onClick={game.skipDailyRound}
-                  className="inline-flex items-center gap-1.5 rounded border border-[#302D28] bg-[#201E1B] hover:bg-[#2A2723] px-2.5 py-1 text-xs text-[#9C968B] hover:text-[#ECE8DF] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded border border-[#3E3A33] bg-[#2A2723] hover:bg-[#35312B] hover:border-[#524C43] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[#ECE8DF] transition cursor-pointer"
                 >
-                  <SkipForward className="w-3.5 h-3.5" />
+                  <SkipForward className="w-4 h-4 text-[#DFB056]" />
                   <span>Skip</span>
-                  <span className="tabular-nums text-[#787268]">0 Elo</span>
+                  <span className="tabular-nums text-[#DFB056]">
+                    {formatElo(game.dailyWrongAttempts * DAILY_WRONG_PENALTY_ELO)} Elo
+                  </span>
                 </button>
               )}
             </div>
@@ -441,9 +509,7 @@ export default function App() {
                 {game.mode === "daily" ? (
                   <div className="text-right">
                     <div className="tabular-nums text-sm font-semibold text-[#ECE8DF]">
-                      {isRoundSkipped
-                        ? "0 Elo"
-                        : `${formatElo(liveDailyScore.elo)} Elo`}
+                      {formatElo(liveDailyNetElo)} Elo
                     </div>
                     <div
                       className={`tabular-nums text-[10px] font-semibold ${
@@ -490,7 +556,7 @@ export default function App() {
                     {" / -2,800 Elo"}
                   </span>
                   <span className="tabular-nums text-[11px]">
-                    {game.dailyCompleted ? (
+                    {game.dailyCompleted && dailyTotalElo <= -1500 ? (
                       <span className={`font-semibold ${dailyEloTitle.color}`}>
                         {dailyEloTitle.title}
                       </span>
@@ -531,13 +597,7 @@ export default function App() {
                           #{idx + 1}
                         </div>
                         <div className="tabular-nums text-[11px] font-semibold mt-0.5">
-                          {res
-                            ? res.solved
-                              ? res.elo
-                              : "0"
-                            : isCurrent
-                            ? "•"
-                            : "—"}
+                          {res ? formatElo(res.elo) : isCurrent ? "•" : "-"}
                         </div>
                       </button>
                     );
@@ -761,8 +821,8 @@ export default function App() {
               dailyResults={game.dailyResults}
               activeRoundIdx={game.dailyRoundIdx}
               playerName={playerName}
-              onPlayerNameChange={setPlayerName}
-              taScoreKey={game.taRecord.totalRuns}
+              onPlayerNameChange={handlePlayerNameChange}
+              taScoreKey={game.taRecord.totalRuns + game.leaderboardVersion}
               compact
             />
           </div>
@@ -775,19 +835,22 @@ export default function App() {
       />
 
       <DailySummaryModal
-        open={game.dailySummaryOpen && !namePromptOpen}
+        open={game.dailySummaryOpen}
         dailyNumber={game.dailyNumber}
         dateKey={game.dateKey}
         rounds={game.dailyRounds}
         results={game.dailyResults}
         streak={game.dailyStreak}
-        onClose={() => game.setDailySummaryOpen(false)}
+        onClose={() => {
+          game.setDailySummaryOpen(false);
+          if (!hasPromptedName()) setNamePromptOpen(true);
+        }}
         onSwitchToTimeAttack={() => game.switchMode("time-attack")}
         onOpenLeaderboard={() => setLeaderboardOpen(true)}
       />
 
       <TimeAttackSummaryModal
-        open={game.taSummaryOpen && !namePromptOpen}
+        open={game.taSummaryOpen}
         dateKey={game.dateKey}
         solvedCount={game.taSolvedCount}
         score={game.taScore}
@@ -797,7 +860,10 @@ export default function App() {
         record={game.taRecord}
         onPlayAgain={game.startTimeAttack}
         onOpenLeaderboard={() => setLeaderboardOpen(true)}
-        onClose={() => game.setTaSummaryOpen(false)}
+        onClose={() => {
+          game.setTaSummaryOpen(false);
+          if (!hasPromptedName() && game.taScore > 0) setNamePromptOpen(true);
+        }}
       />
 
       <LeaderboardModal
@@ -809,8 +875,8 @@ export default function App() {
         dailyResults={game.dailyResults}
         initialDailyRoundIdx={game.dailyRoundIdx}
         playerName={playerName}
-        onPlayerNameChange={setPlayerName}
-        taScoreKey={game.taRecord.totalRuns}
+        onPlayerNameChange={handlePlayerNameChange}
+        taScoreKey={game.taRecord.totalRuns + game.leaderboardVersion}
       />
 
       <NamePromptModal
@@ -818,8 +884,7 @@ export default function App() {
         guestHandle={guestHandle}
         onSave={(name) => {
           const saved = savePlayerName(name);
-          setPlayerName(saved);
-          game.reattributeLastTimeAttackRun(saved);
+          handlePlayerNameChange(saved);
           setNamePromptOpen(false);
         }}
         onStayAnonymous={() => {

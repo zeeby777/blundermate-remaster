@@ -8,6 +8,11 @@ import type {
 } from "../types/puzzle";
 import { formatElo, SPEED_TIER_META } from "../engine/dailySelector";
 import {
+  fetchDailyLeaderboard,
+  fetchTimeAttackRunsApi,
+  type RemoteDailyLeaderboard,
+} from "../engine/api";
+import {
   buildDailyOverallLeaderboard,
   buildPuzzleLeaderboard,
   buildTimeAttackLeaderboard,
@@ -17,6 +22,7 @@ import {
   getDeviceId,
   loadTimeAttackRunsForPeriod,
   savePlayerName,
+  type StoredTimeAttackRun,
 } from "../engine/storage";
 import { DistributionCurve } from "./DistributionCurve";
 
@@ -52,6 +58,32 @@ export function LeaderboardPanel({
   const [taPeriod, setTaPeriod] = useState<TimeAttackPeriod>("daily");
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(playerName);
+  const [remoteDaily, setRemoteDaily] = useState<RemoteDailyLeaderboard | null>(
+    null
+  );
+  const [remoteTaRuns, setRemoteTaRuns] = useState<
+    StoredTimeAttackRun[] | null
+  >(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchDailyLeaderboard(dateKey).then((data) => {
+      if (!cancelled && data) setRemoteDaily(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dateKey, dailyResults.length, taScoreKey, playerName]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchTimeAttackRunsApi(taPeriod, dateKey).then((runs) => {
+      if (!cancelled && runs) setRemoteTaRuns(runs);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [taPeriod, dateKey, taScoreKey, playerName]);
 
   // Sync section & round tab when parent mode/round changes
   useEffect(() => {
@@ -62,27 +94,49 @@ export function LeaderboardPanel({
     setDailyTab(activeRoundIdx as DailyTab);
   }, [activeRoundIdx]);
 
+  const deviceId = useMemo(() => getDeviceId(), []);
+
   const dailyData = useMemo(() => {
     if (dailyTab === "overall") {
-      return buildDailyOverallLeaderboard(dailyResults, playerName);
+      return buildDailyOverallLeaderboard(
+        dailyResults,
+        playerName,
+        remoteDaily?.overall ?? [],
+        deviceId
+      );
     }
+    const remoteRound = (remoteDaily?.rounds[dailyTab] ?? []).map((r) => ({
+      puzzleId: r.puzzleId,
+      solved: r.solved,
+      timeUsedSec: r.timeUsedSec,
+      elo: r.elo,
+      maxElo: dailyRounds[dailyTab].maxElo,
+      tier: r.tier,
+      wrongAttempts: 0,
+      name: r.name,
+      deviceId: r.deviceId,
+    }));
     return buildPuzzleLeaderboard(
       dailyRounds[dailyTab].puzzle,
       dailyResults[dailyTab],
-      playerName
+      playerName,
+      remoteRound,
+      dailyRounds[dailyTab].maxElo,
+      deviceId
     );
-  }, [dailyTab, dailyRounds, dailyResults, playerName]);
+  }, [dailyTab, dailyRounds, dailyResults, playerName, remoteDaily, deviceId]);
 
   const taData = useMemo(() => {
-    const runs = loadTimeAttackRunsForPeriod(taPeriod, dateKey);
+    const localRuns = loadTimeAttackRunsForPeriod(taPeriod, dateKey);
+    const mergedRuns = remoteTaRuns ? [...localRuns, ...remoteTaRuns] : localRuns;
     return buildTimeAttackLeaderboard(
       taPeriod,
       dateKey,
-      runs,
+      mergedRuns,
       playerName,
-      getDeviceId()
+      deviceId
     );
-  }, [taPeriod, dateKey, playerName, taScoreKey]);
+  }, [taPeriod, dateKey, playerName, taScoreKey, remoteTaRuns, deviceId]);
 
   const commitName = () => {
     const saved = savePlayerName(draftName);
@@ -205,7 +259,7 @@ export function LeaderboardPanel({
           <div className="border-t border-[#2D2A25] pt-3">
             <DistributionCurve
               data={dailyData}
-              direction={dailyTab === "overall" ? "score" : "time"}
+              direction="score"
               height={compact ? 78 : 96}
             />
           </div>
@@ -216,7 +270,7 @@ export function LeaderboardPanel({
                 {dailyTab === "overall"
                   ? "Finish all 5 daily puzzles to record your total."
                   : dailyResults[dailyTab] && !dailyResults[dailyTab].solved
-                  ? "Skipped — 0 Elo earned."
+                  ? `Skipped - ${formatElo(dailyResults[dailyTab].elo)} Elo.`
                   : "Solve this puzzle to record your score."}
               </div>
             ) : (
@@ -355,7 +409,7 @@ export function LeaderboardPanel({
                         <span className="text-[#9C968B] w-10 text-right">
                           {entry.avgSolveSec !== null
                             ? `${entry.avgSolveSec.toFixed(1)}s`
-                            : "—"}
+                            : "-"}
                         </span>
                         <span className="text-[#ECE8DF] font-semibold w-12 text-right">
                           {entry.score.toLocaleString()}

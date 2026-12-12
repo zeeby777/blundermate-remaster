@@ -8,7 +8,11 @@ import type {
   TimeAttackLeaderboardEntry,
   TimeAttackPeriod,
 } from "../types/puzzle";
-import { getSpeedTier } from "./dailySelector";
+import {
+  calculateDailyRoundElo,
+  formatElo,
+  getSpeedTier,
+} from "./dailySelector";
 import {
   compareTimeAttackRuns,
   type StoredTimeAttackRun,
@@ -161,41 +165,26 @@ export function buildAdaptiveRealCurve(
   }));
 }
 
-function getPuzzleTimeDistributionParams(puzzle: Puzzle): {
-  mu: number;
-  sigma: number;
-} {
-  // Estimate realistic median solve time from difficultyScore, check state, and move sparsity
+function buildPuzzleEloParams(
+  puzzle: Puzzle,
+  maxElo: number
+): { meanAbsElo: number; sigmaAbsElo: number } {
   const sparsityRatio =
     puzzle.losingMovesCount / Math.max(1, puzzle.legalMovesCount);
-  let medianSec = 3.2 + (puzzle.difficultyScore / 100) * 16.5;
+  let medianSec = 3.6 + (puzzle.difficultyScore / 100) * 14.5;
   if (puzzle.inCheck) medianSec *= 0.85;
-  if (sparsityRatio > 0.25) medianSec *= 0.88;
-  medianSec = Math.max(2.6, Math.min(24, medianSec));
+  if (sparsityRatio > 0.25) medianSec *= 0.9;
+  medianSec = Math.max(3.0, Math.min(22, medianSec));
 
-  const sigma = 0.48 + (puzzle.difficultyScore / 100) * 0.16;
-  return { mu: Math.log(medianSec), sigma };
-}
-
-function buildCalibratedLogNormalCurve(
-  mu: number,
-  sigma: number,
-  minX: number,
-  maxX: number,
-  binCount = 36
-): CurveBin[] {
-  const span = maxX - minX;
-  const raw = new Array<number>(binCount).fill(0);
-  for (let b = 0; b < binCount; b++) {
-    const x = Math.max(0.4, minX + (b / (binCount - 1)) * span);
-    const z = (Math.log(x) - mu) / sigma;
-    raw[b] = Math.exp(-0.5 * z * z) / (x * sigma);
-  }
-  const peak = Math.max(1e-6, ...raw);
-  return raw.map((d, b) => ({
-    x: minX + (b / (binCount - 1)) * span,
-    density: d / peak,
-  }));
+  const maxMag = Math.abs(maxElo);
+  const medianBase = Math.abs(calculateDailyRoundElo(medianSec, maxElo).elo);
+  const expectedPenaltyDrag = (puzzle.difficultyScore / 100) * 45;
+  const meanAbsElo = Math.max(
+    110,
+    Math.min(maxMag * 0.84, medianBase - expectedPenaltyDrag)
+  );
+  const sigmaAbsElo = Math.max(45, maxMag * 0.21);
+  return { meanAbsElo, sigmaAbsElo };
 }
 
 function buildCalibratedNormalCurve(
@@ -219,146 +208,14 @@ function buildCalibratedNormalCurve(
   }));
 }
 
-export function buildPuzzleLeaderboard(
-  puzzle: Puzzle,
-  playerResult: DailyRoundResult | undefined,
-  playerName: string,
-  realFieldResults: DailyRoundResult[] = []
+function finalizeEloLeaderboard(
+  entries: DailyLeaderboardEntry[],
+  minX: number,
+  maxX: number,
+  axisLabels: Array<{ x: number; label: string }>,
+  estMeanAbsElo: number,
+  estSigmaAbsElo: number
 ): DailyLeaderboardData {
-  const minX = 0;
-  const maxX = 48;
-  const axisLabels = [
-    { x: 0, label: "0s" },
-    { x: 8, label: "8s" },
-    { x: 16, label: "16s" },
-    { x: 30, label: "30s" },
-    { x: 45, label: "45s+" },
-  ];
-
-  // Combine real results (when a multi-player feed is provided) with player's result
-  const realEntries: DailyLeaderboardEntry[] = realFieldResults
-    .filter((r) => r.solved)
-    .map((r, i) => ({
-      rank: i + 1,
-      name: `Player ${i + 1}`,
-      timeSec: r.timeUsedSec,
-      elo: r.elo,
-      tier: r.tier,
-      isYou: false,
-    }));
-
-  if (playerResult && playerResult.solved) {
-    realEntries.push({
-      rank: 1,
-      name: playerName,
-      timeSec: playerResult.timeUsedSec,
-      elo: playerResult.elo,
-      tier: playerResult.tier,
-      isYou: true,
-    });
-  }
-
-  realEntries.sort((a, b) => {
-    if (a.elo !== b.elo) return a.elo - b.elo;
-    return a.timeSec - b.timeSec;
-  });
-
-  const ranked = realEntries.map((e, i) => ({ ...e, rank: i + 1 }));
-  const playerEntry = ranked.find((e) => e.isYou) ?? null;
-
-  if (ranked.length >= REAL_CURVE_MIN_PLAYERS) {
-    const times = ranked.map((e) => e.timeSec);
-    const curve = buildAdaptiveRealCurve(times, minX, maxX, 36);
-    const betterThanPct =
-      playerEntry && ranked.length > 1
-        ? Number(
-            (((ranked.length - playerEntry.rank) / (ranked.length - 1)) * 100).toFixed(
-              1
-            )
-          )
-        : null;
-
-    return {
-      isEstimated: false,
-      rank: playerEntry?.rank ?? null,
-      totalPlayers: ranked.length,
-      betterThanPct,
-      playerEntry,
-      entries: ranked,
-      curve,
-      minX,
-      maxX,
-      playerX: playerEntry ? Math.min(maxX, Math.max(minX, playerEntry.timeSec)) : null,
-      axisLabels,
-    };
-  }
-
-  // Fewer than 5 real players: show calibrated analytical curve + real table only
-  const { mu, sigma } = getPuzzleTimeDistributionParams(puzzle);
-  const curve = buildCalibratedLogNormalCurve(mu, sigma, minX, maxX, 36);
-  const betterThanPct = playerEntry
-    ? Number(
-        (
-          (1 - normalCdf((Math.log(Math.max(0.3, playerEntry.timeSec)) - mu) / sigma)) *
-          100
-        ).toFixed(1)
-      )
-    : null;
-
-  return {
-    isEstimated: true,
-    rank: playerEntry?.rank ?? null,
-    totalPlayers: ranked.length,
-    betterThanPct,
-    playerEntry,
-    entries: ranked,
-    curve,
-    minX,
-    maxX,
-    playerX: playerEntry ? Math.min(maxX, Math.max(minX, playerEntry.timeSec)) : null,
-    axisLabels,
-  };
-}
-
-export function buildDailyOverallLeaderboard(
-  playerResults: DailyRoundResult[],
-  playerName: string,
-  realFieldTotals: Array<{ elo: number; timeSec: number }> = []
-): DailyLeaderboardData {
-  const minX = 0;
-  const maxX = 2800;
-  const axisLabels = [
-    { x: 0, label: "0" },
-    { x: 1000, label: "-1,000" },
-    { x: 2000, label: "-2,000" },
-    { x: 2800, label: "-2,800" },
-  ];
-
-  const entries: DailyLeaderboardEntry[] = realFieldTotals.map((t, i) => ({
-    rank: i + 1,
-    name: `Player ${i + 1}`,
-    timeSec: t.timeSec,
-    elo: t.elo,
-    tier: getSpeedTier(t.timeSec / 5),
-    isYou: false,
-  }));
-
-  const completed = playerResults.length === 5 && playerResults.every(Boolean);
-  if (completed) {
-    const totalElo = playerResults.reduce((s, r) => s + r.elo, 0);
-    const totalTime = Number(
-      playerResults.reduce((s, r) => s + r.timeUsedSec, 0).toFixed(1)
-    );
-    entries.push({
-      rank: 1,
-      name: playerName,
-      timeSec: totalTime,
-      elo: totalElo,
-      tier: getSpeedTier(totalTime / 5),
-      isYou: true,
-    });
-  }
-
   entries.sort((a, b) => {
     if (a.elo !== b.elo) return a.elo - b.elo;
     return a.timeSec - b.timeSec;
@@ -367,8 +224,11 @@ export function buildDailyOverallLeaderboard(
   const ranked = entries.map((e, i) => ({ ...e, rank: i + 1 }));
   const playerEntry = ranked.find((e) => e.isYou) ?? null;
 
+  const toAxisMag = (elo: number) =>
+    Math.min(maxX, Math.max(minX, elo < 0 ? Math.abs(elo) : 0));
+
   if (ranked.length >= REAL_CURVE_MIN_PLAYERS) {
-    const scores = ranked.map((e) => Math.abs(e.elo));
+    const scores = ranked.map((e) => toAxisMag(e.elo));
     const curve = buildAdaptiveRealCurve(scores, minX, maxX, 36);
     const betterThanPct =
       playerEntry && ranked.length > 1
@@ -389,21 +249,28 @@ export function buildDailyOverallLeaderboard(
       curve,
       minX,
       maxX,
-      playerX: playerEntry
-        ? Math.min(maxX, Math.max(minX, Math.abs(playerEntry.elo)))
-        : null,
+      playerX: playerEntry ? toAxisMag(playerEntry.elo) : null,
       axisLabels,
     };
   }
 
-  const meanAbsElo = 1750;
-  const sigmaAbsElo = 420;
-  const curve = buildCalibratedNormalCurve(meanAbsElo, sigmaAbsElo, minX, maxX, 36);
+  const curve = buildCalibratedNormalCurve(
+    estMeanAbsElo,
+    estSigmaAbsElo,
+    minX,
+    maxX,
+    36
+  );
+  const playerRawScore = playerEntry
+    ? playerEntry.elo < 0
+      ? Math.abs(playerEntry.elo)
+      : -playerEntry.elo
+    : 0;
   const betterThanPct = playerEntry
     ? Number(
-        (normalCdf((Math.abs(playerEntry.elo) - meanAbsElo) / sigmaAbsElo) * 100).toFixed(
-          1
-        )
+        (
+          normalCdf((playerRawScore - estMeanAbsElo) / estSigmaAbsElo) * 100
+        ).toFixed(1)
       )
     : null;
 
@@ -417,11 +284,120 @@ export function buildDailyOverallLeaderboard(
     curve,
     minX,
     maxX,
-    playerX: playerEntry
-      ? Math.min(maxX, Math.max(minX, Math.abs(playerEntry.elo)))
-      : null,
+    playerX: playerEntry ? toAxisMag(playerEntry.elo) : null,
     axisLabels,
   };
+}
+
+export function buildPuzzleLeaderboard(
+  puzzle: Puzzle,
+  playerResult: DailyRoundResult | undefined,
+  playerName: string,
+  realFieldResults: Array<
+    DailyRoundResult & { name?: string; deviceId?: string }
+  > = [],
+  maxElo = -560,
+  currentDeviceId = ""
+): DailyLeaderboardData {
+  const minX = 0;
+  const maxX = Math.max(100, Math.abs(maxElo));
+  const t1 = Math.round(maxX * 0.35);
+  const t2 = Math.round(maxX * 0.7);
+  const axisLabels = [
+    { x: 0, label: "0" },
+    { x: t1, label: formatElo(-t1) },
+    { x: t2, label: formatElo(-t2) },
+    { x: maxX, label: formatElo(-maxX) },
+  ];
+
+  const entries: DailyLeaderboardEntry[] = realFieldResults
+    .filter(
+      (r) =>
+        r.solved &&
+        !(playerResult && currentDeviceId && r.deviceId === currentDeviceId)
+    )
+    .map((r, i) => ({
+      rank: i + 1,
+      name: r.name || `Player ${i + 1}`,
+      timeSec: r.timeUsedSec,
+      elo: r.elo,
+      tier: r.tier,
+      isYou: Boolean(currentDeviceId && r.deviceId === currentDeviceId),
+    }));
+
+  if (playerResult && playerResult.solved) {
+    entries.push({
+      rank: 1,
+      name: playerName,
+      timeSec: playerResult.timeUsedSec,
+      elo: playerResult.elo,
+      tier: playerResult.tier,
+      isYou: true,
+    });
+  }
+
+  const { meanAbsElo, sigmaAbsElo } = buildPuzzleEloParams(puzzle, -maxX);
+  return finalizeEloLeaderboard(
+    entries,
+    minX,
+    maxX,
+    axisLabels,
+    meanAbsElo,
+    sigmaAbsElo
+  );
+}
+
+export function buildDailyOverallLeaderboard(
+  playerResults: DailyRoundResult[],
+  playerName: string,
+  realFieldTotals: Array<{
+    elo: number;
+    timeSec: number;
+    name?: string;
+    deviceId?: string;
+  }> = [],
+  currentDeviceId = ""
+): DailyLeaderboardData {
+  const minX = 0;
+  const maxX = 2800;
+  const axisLabels = [
+    { x: 0, label: "0" },
+    { x: 1000, label: "-1,000" },
+    { x: 2000, label: "-2,000" },
+    { x: 2800, label: "-2,800" },
+  ];
+
+  const completed = playerResults.length === 5 && playerResults.every(Boolean);
+
+  const entries: DailyLeaderboardEntry[] = realFieldTotals
+    .filter(
+      (t) => !(completed && currentDeviceId && t.deviceId === currentDeviceId)
+    )
+    .map((t, i) => ({
+      rank: i + 1,
+      name: t.name || `Player ${i + 1}`,
+      timeSec: t.timeSec,
+      elo: t.elo,
+      tier: getSpeedTier(t.timeSec / 5),
+      isYou: Boolean(currentDeviceId && t.deviceId === currentDeviceId),
+    }));
+
+  if (completed) {
+    const totalElo = playerResults.reduce((s, r) => s + r.elo, 0);
+    const totalTime = Number(
+      playerResults.reduce((s, r) => s + r.timeUsedSec, 0).toFixed(1)
+    );
+    entries.push({
+      rank: 1,
+      name: playerName,
+      timeSec: totalTime,
+      elo: totalElo,
+      tier: getSpeedTier(totalTime / 5),
+      isYou: true,
+    });
+  }
+
+  return finalizeEloLeaderboard(entries, minX, maxX, axisLabels, 1750, 440);
 }
 
 export function buildTimeAttackLeaderboard(

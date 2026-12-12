@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { BarChart3, Check, Copy, Zap } from "lucide-react";
 import type { DailyRoundConfig, DailyRoundResult } from "../types/puzzle";
 import {
@@ -6,8 +6,12 @@ import {
   getDailyEloTitle,
   SPEED_TIER_META,
 } from "../engine/dailySelector";
+import {
+  fetchDailyLeaderboard,
+  type RemoteDailyTotalEntry,
+} from "../engine/api";
 import { buildDailyOverallLeaderboard } from "../engine/leaderboard";
-import { loadPlayerName } from "../engine/storage";
+import { getDeviceId, loadPlayerName } from "../engine/storage";
 import { useNextDailyCountdown } from "../hooks/useNextDailyCountdown";
 import { DifficultyBadge } from "./DifficultyBadge";
 import { DistributionCurve } from "./DistributionCurve";
@@ -25,6 +29,27 @@ interface DailySummaryModalProps {
   onOpenLeaderboard: () => void;
 }
 
+const TITLE_CONFETTI = [
+  { tx: -128, ty: -46, rot: -165, delay: 0, color: "#E8C547", w: 6, h: 4 },
+  { tx: -98, ty: -62, rot: 120, delay: 30, color: "#82B88C", w: 5, h: 5 },
+  { tx: -66, ty: -54, rot: -95, delay: 50, color: "#7DB4D8", w: 7, h: 4 },
+  { tx: -34, ty: -68, rot: 140, delay: 20, color: "#E08253", w: 5, h: 4 },
+  { tx: 0, ty: -72, rot: -180, delay: 40, color: "#E8C547", w: 6, h: 5 },
+  { tx: 38, ty: -64, rot: 155, delay: 15, color: "#A895D6", w: 6, h: 4 },
+  { tx: 72, ty: -56, rot: -120, delay: 55, color: "#82B88C", w: 5, h: 5 },
+  { tx: 104, ty: -58, rot: 175, delay: 25, color: "#7DB4D8", w: 7, h: 4 },
+  { tx: 132, ty: -40, rot: -140, delay: 45, color: "#E08253", w: 5, h: 4 },
+  { tx: -136, ty: 8, rot: 130, delay: 60, color: "#A895D6", w: 6, h: 4 },
+  { tx: -112, ty: 36, rot: -110, delay: 75, color: "#7DB4D8", w: 5, h: 5 },
+  { tx: -76, ty: 44, rot: 160, delay: 35, color: "#E8C547", w: 6, h: 4 },
+  { tx: -40, ty: 48, rot: -150, delay: 80, color: "#82B88C", w: 5, h: 4 },
+  { tx: 42, ty: 46, rot: 115, delay: 65, color: "#E08253", w: 6, h: 4 },
+  { tx: 82, ty: 42, rot: -170, delay: 30, color: "#A895D6", w: 5, h: 5 },
+  { tx: 116, ty: 34, rot: 145, delay: 70, color: "#E8C547", w: 6, h: 4 },
+  { tx: 138, ty: 6, rot: -125, delay: 50, color: "#82B88C", w: 5, h: 4 },
+  { tx: -18, ty: -48, rot: 95, delay: 90, color: "#ECE8DF", w: 4, h: 4 },
+];
+
 export function DailySummaryModal({
   open,
   dailyNumber,
@@ -38,6 +63,10 @@ export function DailySummaryModal({
 }: DailySummaryModalProps) {
   const [copied, setCopied] = useState(false);
   const [animatedElo, setAnimatedElo] = useState(0);
+  const [showConfetti, setShowConfetti] = useState(false);
+  const [remoteOverall, setRemoteOverall] = useState<RemoteDailyTotalEntry[]>(
+    []
+  );
   const { midnightReached, formatted: nextDailyFormatted } =
     useNextDailyCountdown(dateKey, open);
 
@@ -45,9 +74,26 @@ export function DailySummaryModal({
   const totalTime = results.reduce((acc, r) => acc + r.timeUsedSec, 0);
   const eloTitle = getDailyEloTitle(totalElo);
 
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void fetchDailyLeaderboard(dateKey).then((data) => {
+      if (!cancelled && data) setRemoteOverall(data.overall);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, dateKey, results.length]);
+
   const overallLb = useMemo(
-    () => buildDailyOverallLeaderboard(results, loadPlayerName()),
-    [results]
+    () =>
+      buildDailyOverallLeaderboard(
+        results,
+        loadPlayerName(),
+        remoteOverall,
+        getDeviceId()
+      ),
+    [results, remoteOverall]
   );
 
   useEffect(() => {
@@ -73,6 +119,21 @@ export function DailySummaryModal({
     return () => window.cancelAnimationFrame(rafId);
   }, [open, totalElo]);
 
+  const hasEarnedTitle = totalElo <= -1500;
+
+  useEffect(() => {
+    if (!open || !hasEarnedTitle) {
+      setShowConfetti(false);
+      return;
+    }
+    const startTimer = window.setTimeout(() => setShowConfetti(true), 220);
+    const endTimer = window.setTimeout(() => setShowConfetti(false), 1450);
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearTimeout(endTimer);
+    };
+  }, [open, hasEarnedTitle]);
+
   function buildShareText() {
     const tiles = results
       .map((r) => (r.solved ? SPEED_TIER_META[r.tier].tile : "⬛"))
@@ -80,7 +141,7 @@ export function DailySummaryModal({
     const lines = results.map((r, i) =>
       r.solved
         ? `${SPEED_TIER_META[r.tier].tile} ${i + 1}. ${r.timeUsedSec.toFixed(1)}s · ${formatElo(r.elo)} Elo`
-        : `⬛ ${i + 1}. Skipped · 0 Elo`
+        : `⬛ ${i + 1}. Skipped · ${formatElo(r.elo)} Elo`
     );
     const rankLine =
       !overallLb.isEstimated && overallLb.rank !== null && overallLb.betterThanPct !== null
@@ -88,7 +149,9 @@ export function DailySummaryModal({
         : "";
 
     return [
-      `Blundermate #${dailyNumber} · ${formatElo(totalElo)} / -2,800 Elo (${eloTitle.title})`,
+      `Blundermate #${dailyNumber} · ${formatElo(totalElo)} / -2,800 Elo${
+        hasEarnedTitle ? ` (${eloTitle.title})` : ""
+      }`,
       tiles,
       "",
       ...lines,
@@ -112,37 +175,75 @@ export function DailySummaryModal({
 
   const scorePct = Math.max(
     0,
-    Math.min(100, (Math.abs(animatedElo) / 2800) * 100)
+    Math.min(100, animatedElo < 0 ? (Math.abs(animatedElo) / 2800) * 100 : 0)
   );
 
   return (
     <Modal open={open} onClose={onClose} title={`Daily #${dailyNumber}`}>
       <div className="space-y-4">
-        <div className="space-y-2.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <span className="tabular-nums text-3xl font-bold text-[#ECE8DF]">
-                {formatElo(animatedElo)}
-              </span>
-              <span className="tabular-nums text-sm text-[#787268] ml-1.5">
-                / -2,800 Elo
-              </span>
+        <div className="space-y-3">
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <div>
+                <span className="tabular-nums text-3xl font-bold text-[#ECE8DF]">
+                  {formatElo(animatedElo)}
+                </span>
+                <span className="tabular-nums text-sm text-[#787268] ml-1.5">
+                  / -2,800 Elo
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5 text-right tabular-nums text-xs text-[#9C968B]">
+                <span>{totalTime.toFixed(1)}s</span>
+                <span>{streak}d streak</span>
+              </div>
             </div>
-            <div className="flex items-center gap-2.5 text-right tabular-nums text-xs text-[#9C968B]">
-              <span className={`font-semibold ${eloTitle.color}`}>
-                {eloTitle.title}
-              </span>
-              <span>{totalTime.toFixed(1)}s</span>
-              <span>{streak}d streak</span>
+
+            <div className="h-1.5 w-full rounded-full bg-[#2D2A25] overflow-hidden">
+              <div
+                className="h-full bg-[#6D914E] transition-[width] duration-75"
+                style={{ width: `${scorePct}%` }}
+              />
             </div>
           </div>
 
-          <div className="h-1.5 w-full rounded-full bg-[#2D2A25] overflow-hidden">
-            <div
-              className="h-full bg-[#6D914E] transition-[width] duration-75"
-              style={{ width: `${scorePct}%` }}
-            />
-          </div>
+          {hasEarnedTitle && (
+            <div className="relative">
+              {showConfetti && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 overflow-visible"
+                >
+                  {TITLE_CONFETTI.map((p, idx) => (
+                    <span
+                      key={idx}
+                      className="animate-title-confetti absolute left-1/2 top-1/2 rounded-[1px]"
+                      style={
+                        {
+                          width: `${p.w}px`,
+                          height: `${p.h}px`,
+                          backgroundColor: p.color,
+                          animationDelay: `${p.delay}ms`,
+                          "--tx": `${p.tx}px`,
+                          "--ty": `${p.ty}px`,
+                          "--rot": `${p.rot}deg`,
+                        } as CSSProperties
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+              <div
+                className={`rounded border ${eloTitle.border} ${eloTitle.bg} px-4 py-2.5 text-center`}
+              >
+                <div className="text-[11px] text-[#9C968B]">Your Title</div>
+                <div
+                  className={`text-lg sm:text-xl font-bold leading-tight mt-0.5 ${eloTitle.color}`}
+                >
+                  {eloTitle.title}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-center gap-2 pt-0.5 text-base tracking-widest">
             {results.map((r, i) => (
@@ -203,7 +304,7 @@ export function DailySummaryModal({
                       res.solved ? meta.color : "text-[#787268]"
                     }`}
                   >
-                    {res.solved ? formatElo(res.elo) : "0"}
+                    {formatElo(res.elo)}
                   </span>
                 </div>
               </div>

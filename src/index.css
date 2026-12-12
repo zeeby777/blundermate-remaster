@@ -99,3 +99,40 @@
   opacity: 0;
   animation: rowReveal 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+@keyframes titleConfetti {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1) rotate(var(--rot));
+  }
+}
+
+.animate-title-confetti {
+  opacity: 0;
+  animation: titleConfetti 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes floatPenalty {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -65%);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -220%);
+  }
+}
+
+.animate-float-penalty {
+  animation: floatPenalty 2s ease-out forwards;
+}

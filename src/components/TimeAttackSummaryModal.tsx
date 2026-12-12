@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { BarChart3, ExternalLink, RotateCcw } from "lucide-react";
+import { useMemo, useState } from "react";
+import { BarChart3, Check, Copy, ExternalLink, RotateCcw } from "lucide-react";
 import type { Puzzle, TimeAttackRecord } from "../types/puzzle";
 import { formatUciAsSan } from "../engine/chessLogic";
 import { loadTimeAttackPeriodBest } from "../engine/storage";
@@ -33,6 +33,7 @@ export function TimeAttackSummaryModal({
   onOpenLeaderboard,
   onClose,
 }: TimeAttackSummaryModalProps) {
+  const [copied, setCopied] = useState(false);
   const isNewBest = solvedCount > 0 && solvedCount >= record.bestSolved;
 
   const periodBests = useMemo(() => {
@@ -43,6 +44,25 @@ export function TimeAttackSummaryModal({
       allTime: loadTimeAttackPeriodBest("all-time", dateKey),
     };
   }, [open, dateKey, score, solvedCount]);
+
+  async function handleShare() {
+    const text = [
+      `Blundermate Time Attack · ${solvedCount} solved (${score.toLocaleString()} pts)`,
+      avgSolveSec !== null ? `Avg solve: ${avgSolveSec.toFixed(1)}s` : "",
+      hardestSolved
+        ? `Hardest: ${hardestSolved.difficultyTier} (${hardestSolved.difficultyRating})`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
 
   return (
     <Modal
@@ -66,7 +86,7 @@ export function TimeAttackSummaryModal({
           </div>
           <div className="py-1.5">
             <div className="tabular-nums text-2xl font-semibold text-[#ECE8DF]">
-              {avgSolveSec !== null ? `${avgSolveSec.toFixed(1)}s` : "—"}
+              {avgSolveSec !== null ? `${avgSolveSec.toFixed(1)}s` : "-"}
             </div>
             <div className="text-[11px] text-[#9C968B]">Avg</div>
           </div>
@@ -84,7 +104,7 @@ export function TimeAttackSummaryModal({
               <div key={label} className="px-1">
                 <div className="text-[11px] text-[#787268]">{label}</div>
                 <div className="tabular-nums text-xs font-semibold text-[#ECE8DF] mt-0.5">
-                  {best ? best.score.toLocaleString() : "—"}
+                  {best ? best.score.toLocaleString() : "-"}
                 </div>
                 {best && (
                   <div className="tabular-nums text-[10px] text-[#82B88C]">
@@ -150,6 +170,22 @@ export function TimeAttackSummaryModal({
           >
             <RotateCcw className="w-4 h-4" />
             Play again (45s)
+          </button>
+          <button
+            onClick={handleShare}
+            className="inline-flex items-center justify-center gap-1.5 rounded border border-[#302D28] bg-[#24221E] hover:bg-[#2C2924] text-[#ECE8DF] font-medium px-3.5 py-2.5 text-xs transition cursor-pointer"
+          >
+            {copied ? (
+              <>
+                <Check className="w-4 h-4 text-[#82B88C]" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4 text-[#9C968B]" />
+                Share
+              </>
+            )}
           </button>
           <button
             onClick={() => {

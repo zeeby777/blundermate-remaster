@@ -34,7 +34,7 @@ export function RoundSolvedOverlay({
             {result.solved ? tierMeta.tier : "SKIPPED"}
           </div>
           <div className="tabular-nums text-3xl sm:text-4xl font-bold text-[#ECE8DF]">
-            {result.solved ? `${formatElo(result.elo)} Elo` : "0 Elo"}
+            {formatElo(result.elo)} Elo
           </div>
           <div className="flex items-center justify-center gap-2.5 text-xs sm:text-sm text-[#9C968B] tabular-nums">
             <span>{result.timeUsedSec.toFixed(1)}s</span>
