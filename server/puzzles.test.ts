@@ -12,6 +12,7 @@ describe("backend puzzle endpoints (server/puzzles.mjs)", () => {
     const serverPayload = getDailyRoundsPayload(dateKey);
     const expected = buildDailyChallenge(puzzles, dateKey);
 
+    expect(serverPayload.dailyNumber).toBe(1);
     expect(serverPayload.rounds).toHaveLength(5);
     expect(serverPayload.rounds.map((r: { puzzle: Puzzle }) => r.puzzle.id)).toEqual(
       expected.map((r) => r.puzzle.id)

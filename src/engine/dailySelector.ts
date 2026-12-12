@@ -183,7 +183,7 @@ export function calculateDailyRoundElo(
   };
 }
 
-const EPOCH_UTC_MS = Date.UTC(2026, 11, 7);
+const EPOCH_UTC_MS = Date.UTC(2026, 11, 12);
 
 export function getLocalDateKey(date = new Date()): string {
   const y = date.getFullYear();

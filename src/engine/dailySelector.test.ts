@@ -78,8 +78,8 @@ describe("dailySelector", () => {
   });
 
   it("computes daily number and time attack bonuses", () => {
-    expect(getDailyNumber("2026-12-07")).toBe(1);
-    expect(getDailyNumber("2026-12-11")).toBe(5);
+    expect(getDailyNumber("2026-12-12")).toBe(1);
+    expect(getDailyNumber("2026-12-16")).toBe(5);
     expect(getTimeAttackBonus("Easy")).toBe(4);
     expect(getTimeAttackBonus("Medium")).toBe(6);
     expect(getTimeAttackBonus("Hard")).toBe(8);

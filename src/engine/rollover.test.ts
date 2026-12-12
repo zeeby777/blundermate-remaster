@@ -71,7 +71,7 @@ describe("next-day & multi-day rollover", () => {
   });
 
   it("increments dailyNumber strictly by 1 across year-end and DST boundaries", () => {
-    const start = new Date(2026, 11, 7); // #1
+    const start = new Date(2026, 11, 12); // #1
     let prevNum = 0;
     for (let i = 0; i < 380; i++) {
       const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
