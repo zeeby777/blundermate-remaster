@@ -33,7 +33,6 @@ interface LeaderboardPanelProps {
   dateKey: string;
   dailyRounds: DailyRoundConfig[];
   dailyResults: DailyRoundResult[];
-  activeRoundIdx: number;
   playerName: string;
   onPlayerNameChange: (name: string) => void;
   taScoreKey?: number;
@@ -46,7 +45,6 @@ export function LeaderboardPanel({
   dateKey,
   dailyRounds,
   dailyResults,
-  activeRoundIdx,
   playerName,
   onPlayerNameChange,
   taScoreKey = 0,
@@ -54,8 +52,8 @@ export function LeaderboardPanel({
   compact = false,
 }: LeaderboardPanelProps) {
   const [section, setSection] = useState<GameMode>(mode);
-  const [dailyTab, setDailyTab] = useState<DailyTab>(activeRoundIdx as DailyTab);
-  const [taPeriod, setTaPeriod] = useState<TimeAttackPeriod>("daily");
+  const [dailyTab, setDailyTab] = useState<DailyTab>("overall");
+  const [taPeriod, setTaPeriod] = useState<TimeAttackPeriod>("all-time");
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(playerName);
   const [remoteDaily, setRemoteDaily] = useState<RemoteDailyLeaderboard | null>(
@@ -85,14 +83,10 @@ export function LeaderboardPanel({
     };
   }, [taPeriod, dateKey, taScoreKey, playerName]);
 
-  // Sync section & round tab when parent mode/round changes
+  // Sync section when parent mode changes
   useEffect(() => {
     setSection(mode);
   }, [mode]);
-
-  useEffect(() => {
-    setDailyTab(activeRoundIdx as DailyTab);
-  }, [activeRoundIdx]);
 
   const deviceId = useMemo(() => getDeviceId(), []);
 
