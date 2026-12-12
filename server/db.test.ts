@@ -169,4 +169,53 @@ describe("SQLite database (server/db.mjs)", () => {
     expect(ta).toHaveLength(1);
     expect(ta[0].playerName).toBe("Karol");
   });
+
+  it("records analytics events and builds daily and total stats summaries", () => {
+    const db = makeDb();
+    expect(
+      db.recordAnalyticsEvent({
+        eventName: "page_view",
+        mode: "daily",
+        dateKey: "2026-12-12",
+        deviceId: "pc-1",
+        meta: { path: "/daily" },
+      })
+    ).toBe(true);
+    expect(
+      db.recordAnalyticsEvent({
+        eventName: "daily_start",
+        mode: "daily",
+        dateKey: "2026-12-12",
+        deviceId: "pc-1",
+        meta: { roundIndex: 0 },
+      })
+    ).toBe(true);
+    expect(
+      db.recordAnalyticsEvent({
+        eventName: "daily_share",
+        mode: "daily",
+        dateKey: "2026-12-12",
+        deviceId: "pc-2",
+      })
+    ).toBe(true);
+    expect(
+      db.recordAnalyticsEvent({
+        eventName: "unknown_junk",
+        dateKey: "2026-12-12",
+        deviceId: "pc-1",
+      })
+    ).toBe(false);
+
+    const stats = db.getStatsSummary(7);
+    expect(stats.totals.uniqueDevices).toBe(2);
+    expect(stats.totals.pageViews).toBe(1);
+    expect(stats.totals.shares).toBe(1);
+    expect(stats.daily[0]).toMatchObject({
+      dateKey: "2026-12-12",
+      uniqueDevices: 2,
+      pageViews: 1,
+      dailyStarts: 1,
+      shares: 1,
+    });
+  });
 });

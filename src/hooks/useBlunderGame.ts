@@ -30,6 +30,7 @@ import {
   submitDailyRoundApi,
   submitTimeAttackRunApi,
   syncPlayerNameApi,
+  trackEvent,
 } from "../engine/api";
 import {
   computeDailyStreak,
@@ -487,8 +488,21 @@ export function useBlunderGame(
       setBoardView({ fen: cfg.puzzle.fen, arrows: [], highlights: {} });
       setDailyOverlayVisible(false);
       setDailyPhase("playing");
+      trackEvent("daily_start", {
+        mode: "daily",
+        dateKey,
+        meta: { roundIndex: idx },
+      });
     },
-    [clearAnimTimer, clearFlash, dailyRounds, dailyRoundIdx, dailyPhase, setClock]
+    [
+      clearAnimTimer,
+      clearFlash,
+      dailyRounds,
+      dailyRoundIdx,
+      dailyPhase,
+      dateKey,
+      setClock,
+    ]
   );
 
   const inspectDailyRound = useCallback(
@@ -561,7 +575,19 @@ export function useBlunderGame(
     setBoardView({ fen: first.fen, arrows: [], highlights: {} });
     setTaPuzzleStartAt(performance.now());
     setTaPhase("playing");
-  }, [clearAnimTimer, clearFlash, enqueueTaBatch, setClock, taPhase, taPuzzle]);
+    trackEvent("time_attack_start", {
+      mode: "time-attack",
+      dateKey,
+    });
+  }, [
+    clearAnimTimer,
+    clearFlash,
+    dateKey,
+    enqueueTaBatch,
+    setClock,
+    taPhase,
+    taPuzzle,
+  ]);
 
   const applyMode = useCallback(
     (nextMode: GameMode, pushHistory: boolean) => {
@@ -856,6 +882,11 @@ export function useBlunderGame(
     if (dailyRoundIdx < 4) {
       setDailyOverlayVisible(true);
     }
+    trackEvent("daily_skip", {
+      mode: "daily",
+      dateKey,
+      meta: { roundIndex: dailyRoundIdx },
+    });
   }, [
     mode,
     dailyPhase,

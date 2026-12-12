@@ -1,10 +1,12 @@
 import type {
   DailyRoundConfig,
+  GameMode,
   Puzzle,
   SpeedTier,
   TimeAttackPeriod,
 } from "../types/puzzle";
-import type { StoredTimeAttackRun } from "./storage";
+import { getLocalDateKey } from "./dailySelector";
+import { getDeviceId, type StoredTimeAttackRun } from "./storage";
 
 export interface RemoteDailyPuzzlesResponse {
   dateKey: string;
@@ -156,5 +158,47 @@ export async function syncPlayerNameApi(payload: {
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+export type AnalyticsEventName =
+  | "page_view"
+  | "daily_start"
+  | "daily_skip"
+  | "daily_share"
+  | "time_attack_start"
+  | "time_attack_share"
+  | "rules_open"
+  | "leaderboard_open";
+
+export function trackEvent(
+  eventName: AnalyticsEventName,
+  options?: {
+    mode?: GameMode;
+    dateKey?: string;
+    meta?: Record<string, string | number | boolean>;
+  }
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    const body = JSON.stringify({
+      eventName,
+      mode: options?.mode,
+      dateKey: options?.dateKey ?? getLocalDateKey(),
+      deviceId: getDeviceId(),
+      meta: options?.meta,
+    });
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+      const blob = new Blob([body], { type: "application/json" });
+      if (navigator.sendBeacon("/api/event", blob)) return;
+    }
+    void fetch("/api/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      keepalive: true,
+    });
+  } catch {
+    // ignore analytics errors
   }
 }

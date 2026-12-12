@@ -108,6 +108,19 @@ export function openBlunderDb(dbPath = "data/blundermate.db") {
 
     CREATE INDEX IF NOT EXISTS idx_ta_runs_period
       ON time_attack_runs (date_key, week_key, score DESC, solved_count DESC);
+
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_name TEXT NOT NULL,
+      mode TEXT,
+      date_key TEXT NOT NULL,
+      device_id TEXT NOT NULL,
+      meta TEXT,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_analytics_date_event
+      ON analytics_events (date_key, event_name);
   `);
 
   const stmtUpsertDailyRound = db.prepare(`
@@ -217,6 +230,57 @@ export function openBlunderDb(dbPath = "data/blundermate.db") {
     UPDATE time_attack_runs
     SET player_name = ?, normalized_name = ?
     WHERE id = ?
+  `);
+
+  const stmtInsertEvent = db.prepare(`
+    INSERT INTO analytics_events (
+      event_name, mode, date_key, device_id, meta, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?)
+  `);
+
+  const stmtStatsTotals = db.prepare(`
+    SELECT
+      (SELECT COUNT(DISTINCT device_id) FROM analytics_events) AS unique_devices,
+      (SELECT COUNT(*) FROM analytics_events WHERE event_name = 'page_view') AS page_views,
+      (SELECT COUNT(*) FROM daily_rounds) AS daily_rounds,
+      (SELECT COUNT(*) FROM daily_rounds WHERE solved = 0) AS daily_skips,
+      (SELECT COUNT(*) FROM daily_totals) AS daily_completed,
+      (SELECT COUNT(*) FROM time_attack_runs) AS ta_runs,
+      (SELECT COUNT(*) FROM analytics_events WHERE event_name IN ('daily_share', 'time_attack_share')) AS shares
+  `);
+
+  const stmtStatsEventsByDay = db.prepare(`
+    SELECT
+      date_key,
+      COUNT(DISTINCT device_id) AS unique_devices,
+      SUM(CASE WHEN event_name = 'page_view' THEN 1 ELSE 0 END) AS page_views,
+      SUM(CASE WHEN event_name = 'daily_start' THEN 1 ELSE 0 END) AS daily_starts,
+      SUM(CASE WHEN event_name = 'time_attack_start' THEN 1 ELSE 0 END) AS ta_starts,
+      SUM(CASE WHEN event_name IN ('daily_share', 'time_attack_share') THEN 1 ELSE 0 END) AS shares
+    FROM analytics_events
+    GROUP BY date_key
+    ORDER BY date_key DESC
+    LIMIT ?
+  `);
+
+  const stmtStatsDailyByDay = db.prepare(`
+    SELECT
+      r.date_key,
+      COUNT(*) AS rounds_played,
+      SUM(CASE WHEN r.solved = 0 THEN 1 ELSE 0 END) AS skips,
+      (SELECT COUNT(*) FROM daily_totals t WHERE t.date_key = r.date_key) AS completed_days
+    FROM daily_rounds r
+    GROUP BY r.date_key
+    ORDER BY r.date_key DESC
+    LIMIT ?
+  `);
+
+  const stmtStatsTaByDay = db.prepare(`
+    SELECT date_key, COUNT(*) AS runs, MAX(score) AS top_score
+    FROM time_attack_runs
+    GROUP BY date_key
+    ORDER BY date_key DESC
+    LIMIT ?
   `);
 
   function recordDailyRound({
@@ -474,12 +538,104 @@ export function openBlunderDb(dbPath = "data/blundermate.db") {
     }
   }
 
+  const ALLOWED_EVENTS = new Set([
+    "page_view",
+    "daily_start",
+    "daily_skip",
+    "daily_share",
+    "time_attack_start",
+    "time_attack_share",
+    "rules_open",
+    "leaderboard_open",
+  ]);
+
+  function recordAnalyticsEvent({ eventName, mode, dateKey, deviceId, meta }) {
+    if (!ALLOWED_EVENTS.has(String(eventName))) return false;
+    const serializedMeta =
+      meta && typeof meta === "object"
+        ? JSON.stringify(meta).slice(0, 512)
+        : null;
+    stmtInsertEvent.run(
+      String(eventName),
+      mode ? String(mode).slice(0, 24) : null,
+      String(dateKey),
+      String(deviceId).slice(0, 64),
+      serializedMeta,
+      Date.now()
+    );
+    return true;
+  }
+
+  function getStatsSummary(days = 14) {
+    const limit = Math.max(1, Math.min(90, Number(days) || 14));
+    const totalsRow = stmtStatsTotals.get() || {};
+    const byDayMap = new Map();
+
+    const ensureDay = (dateKey) => {
+      if (!byDayMap.has(dateKey)) {
+        byDayMap.set(dateKey, {
+          dateKey,
+          uniqueDevices: 0,
+          pageViews: 0,
+          dailyStarts: 0,
+          dailyRoundsPlayed: 0,
+          dailySkips: 0,
+          dailyCompleted: 0,
+          taStarts: 0,
+          taRuns: 0,
+          shares: 0,
+        });
+      }
+      return byDayMap.get(dateKey);
+    };
+
+    for (const row of stmtStatsEventsByDay.all(limit)) {
+      const entry = ensureDay(row.date_key);
+      entry.uniqueDevices = Number(row.unique_devices) || 0;
+      entry.pageViews = Number(row.page_views) || 0;
+      entry.dailyStarts = Number(row.daily_starts) || 0;
+      entry.taStarts = Number(row.ta_starts) || 0;
+      entry.shares = Number(row.shares) || 0;
+    }
+
+    for (const row of stmtStatsDailyByDay.all(limit)) {
+      const entry = ensureDay(row.date_key);
+      entry.dailyRoundsPlayed = Number(row.rounds_played) || 0;
+      entry.dailySkips = Number(row.skips) || 0;
+      entry.dailyCompleted = Number(row.completed_days) || 0;
+    }
+
+    for (const row of stmtStatsTaByDay.all(limit)) {
+      const entry = ensureDay(row.date_key);
+      entry.taRuns = Number(row.runs) || 0;
+    }
+
+    const daily = Array.from(byDayMap.values())
+      .sort((a, b) => b.dateKey.localeCompare(a.dateKey))
+      .slice(0, limit);
+
+    return {
+      totals: {
+        uniqueDevices: Number(totalsRow.unique_devices) || 0,
+        pageViews: Number(totalsRow.page_views) || 0,
+        dailyRoundsPlayed: Number(totalsRow.daily_rounds) || 0,
+        dailySkips: Number(totalsRow.daily_skips) || 0,
+        dailyCompleted: Number(totalsRow.daily_completed) || 0,
+        taRuns: Number(totalsRow.ta_runs) || 0,
+        shares: Number(totalsRow.shares) || 0,
+      },
+      daily,
+    };
+  }
+
   return {
     recordDailyRound,
     getDailyLeaderboard,
     recordTimeAttackRun,
     getTimeAttackRuns,
     updatePlayerName,
+    recordAnalyticsEvent,
+    getStatsSummary,
     close: () => db.close(),
   };
 }
