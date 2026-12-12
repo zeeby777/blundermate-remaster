@@ -39,7 +39,7 @@ describe("dailySelector", () => {
     }
   });
 
-  it("tapers negative Elo to a -100 floor at 45s", () => {
+  it("tapers negative Elo to a -100 floor at 23s", () => {
     const maxElo = -650;
     expect(calculateDailyRoundElo(0.5, maxElo)).toEqual({
       elo: maxElo,
@@ -47,7 +47,7 @@ describe("dailySelector", () => {
     });
     expect(calculateDailyRoundElo(1.5, maxElo).elo).toBe(maxElo);
 
-    const mid = calculateDailyRoundElo(23.25, maxElo);
+    const mid = calculateDailyRoundElo(12.25, maxElo);
     expect(mid.elo).toBeLessThan(DAILY_MIN_ELO_PER_GAME);
     expect(mid.elo).toBeGreaterThan(maxElo);
 

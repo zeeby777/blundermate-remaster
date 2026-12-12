@@ -114,7 +114,7 @@ export function LeaderboardPanel({
                   : "text-[#9C968B] hover:text-[#ECE8DF]"
               }`}
             >
-              Daily 5
+              Daily
             </button>
             <button
               onClick={() => setSection("time-attack")}

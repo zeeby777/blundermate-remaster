@@ -42,7 +42,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
         </section>
 
         <section className="py-4 space-y-3">
-          <h3 className="font-semibold text-[#ECE8DF]">Daily 5</h3>
+          <h3 className="font-semibold text-[#ECE8DF]">Daily</h3>
           <p className="text-xs sm:text-sm leading-relaxed">
             Five puzzles a day, ordered from easiest to hardest. Your score is
             measured in negative Elo, down to{" "}

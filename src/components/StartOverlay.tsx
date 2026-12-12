@@ -62,7 +62,7 @@ export function StartOverlay({
               ) : (
                 <>
                   <Calendar className="w-3.5 h-3.5 text-[#82B88C]" />
-                  <span>Daily 5</span>
+                  <span>Daily</span>
                 </>
               )}
             </button>

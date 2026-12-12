@@ -226,7 +226,7 @@ export default function App() {
                   : "text-[#9C968B] hover:text-[#ECE8DF]"
               }`}
             >
-              Daily 5
+              Daily
               <span className="hidden sm:inline tabular-nums text-[#9C968B] ml-1.5">
                 {game.dailyCompleted
                   ? `${formatElo(dailyTotalElo)} Elo`
@@ -632,7 +632,7 @@ export default function App() {
           <div className="p-4 sm:p-5 space-y-3 text-xs sm:text-sm">
             <div className="flex items-center justify-between text-[#9C968B]">
               <span>
-                Lichess avg{" "}
+                Rating of original game{" "}
                 <strong className="tabular-nums text-[#ECE8DF]">
                   {activePuzzle.averageLichessElo}
                 </strong>
