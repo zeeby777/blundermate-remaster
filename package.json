@@ -8,6 +8,7 @@
     "dev:client": "vite",
     "server": "node --no-warnings server/index.mjs",
     "start": "node --no-warnings server/index.mjs",
+    "stats": "node --no-warnings scripts/stats.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run"

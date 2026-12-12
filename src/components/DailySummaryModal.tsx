@@ -8,6 +8,7 @@ import {
 } from "../engine/dailySelector";
 import {
   fetchDailyLeaderboard,
+  trackEvent,
   type RemoteDailyTotalEntry,
 } from "../engine/api";
 import { buildDailyOverallLeaderboard } from "../engine/leaderboard";
@@ -167,6 +168,7 @@ export function DailySummaryModal({
     try {
       await navigator.clipboard.writeText(buildShareText());
       setCopied(true);
+      trackEvent("daily_share", { mode: "daily", dateKey });
       setTimeout(() => setCopied(false), 1800);
     } catch {
       // ignore clipboard errors

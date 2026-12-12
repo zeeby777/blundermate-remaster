@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { BarChart3, Check, Copy, ExternalLink, RotateCcw } from "lucide-react";
 import type { Puzzle, TimeAttackRecord } from "../types/puzzle";
 import { formatUciAsSan } from "../engine/chessLogic";
+import { trackEvent } from "../engine/api";
 import { loadTimeAttackPeriodBest } from "../engine/storage";
 import { DifficultyBadge } from "./DifficultyBadge";
 import { Modal } from "./Modal";
@@ -58,6 +59,7 @@ export function TimeAttackSummaryModal({
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
+      trackEvent("time_attack_share", { mode: "time-attack", dateKey });
       setTimeout(() => setCopied(false), 1800);
     } catch {
       // ignore clipboard errors

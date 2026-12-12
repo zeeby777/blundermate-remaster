@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Square } from "chess.js";
 import {
   ArrowRight,
@@ -18,7 +18,7 @@ import {
   formatUciAsSan,
   getDifficultySummary,
 } from "./engine/chessLogic";
-import { fetchDailyPuzzles } from "./engine/api";
+import { fetchDailyPuzzles, trackEvent } from "./engine/api";
 import {
   calculateDailyRoundElo,
   DAILY_MIN_ELO_PER_GAME,
@@ -148,6 +148,18 @@ function BlundermateArena({
     dailyRounds,
     howToPlayOpen || leaderboardOpen || namePromptOpen
   );
+
+  const didTrackViewRef = useRef(false);
+
+  useEffect(() => {
+    if (didTrackViewRef.current) return;
+    didTrackViewRef.current = true;
+    trackEvent("page_view", {
+      mode: game.mode,
+      dateKey: game.dateKey,
+      meta: { path: window.location.pathname },
+    });
+  }, [game.mode, game.dateKey]);
 
   useEffect(() => {
     document.title =
@@ -325,7 +337,13 @@ function BlundermateArena({
               </button>
             )}
             <button
-              onClick={() => setLeaderboardOpen(true)}
+              onClick={() => {
+                setLeaderboardOpen(true);
+                trackEvent("leaderboard_open", {
+                  mode: game.mode,
+                  dateKey: game.dateKey,
+                });
+              }}
               className="rounded p-1.5 text-[#9C968B] hover:text-[#ECE8DF] hover:bg-[#2A2723] transition cursor-pointer"
               aria-label="Leaderboards"
               title="Leaderboards"
@@ -345,7 +363,13 @@ function BlundermateArena({
               )}
             </button>
             <button
-              onClick={() => setHowToPlayOpen(true)}
+              onClick={() => {
+                setHowToPlayOpen(true);
+                trackEvent("rules_open", {
+                  mode: game.mode,
+                  dateKey: game.dateKey,
+                });
+              }}
               className="rounded p-1.5 text-[#9C968B] hover:text-[#ECE8DF] hover:bg-[#2A2723] transition cursor-pointer"
               aria-label="Rules"
               title="Rules"

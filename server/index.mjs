@@ -6,6 +6,7 @@ import { getDailyRoundsPayload, pickTimeAttackBatch } from "./puzzles.mjs";
 
 const PORT = Number(process.env.PORT || 3001);
 const DB_PATH = process.env.BLUNDERMATE_DB_PATH || "data/blundermate.db";
+const STATS_TOKEN = (process.env.BLUNDERMATE_STATS_TOKEN || "").trim();
 const DIST_DIR = resolve("dist");
 const MAX_BODY_BYTES = 32 * 1024;
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -186,6 +187,40 @@ const server = createServer(async (req, res) => {
       }
       db.updatePlayerName(body);
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === "POST" && pathname === "/api/event") {
+      const body = await readJsonBody(req);
+      if (
+        !body.eventName ||
+        !DATE_KEY_RE.test(String(body.dateKey || "")) ||
+        !body.deviceId
+      ) {
+        sendJson(res, 400, { error: "Invalid event payload" });
+        return;
+      }
+      const recorded = db.recordAnalyticsEvent(body);
+      sendJson(res, recorded ? 200 : 400, { ok: recorded });
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/api/stats") {
+      if (!STATS_TOKEN) {
+        sendJson(res, 404, { error: "Unknown endpoint" });
+        return;
+      }
+      const authHeader = req.headers.authorization || "";
+      const tokenParam = searchParams.get("token") || "";
+      const provided = authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7).trim()
+        : tokenParam;
+      if (provided !== STATS_TOKEN) {
+        sendJson(res, 401, { error: "Unauthorized" });
+        return;
+      }
+      const days = Number(searchParams.get("days") || 14);
+      sendJson(res, 200, db.getStatsSummary(days));
       return;
     }
 
