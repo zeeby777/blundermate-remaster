@@ -8,7 +8,7 @@ function cloudflareAnalyticsPlugin(token: string) {
     transformIndexHtml(html: string) {
       if (!token) return html;
       const beacon = JSON.stringify({ token });
-      const tag = `    <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${beacon}'></script>\n`;
+      const tag = `    <!-- Cloudflare Web Analytics --><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${beacon}'></script><!-- End Cloudflare Web Analytics -->\n`;
       return html.replace("</head>", `${tag}  </head>`);
     },
   };
