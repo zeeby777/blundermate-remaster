@@ -9,7 +9,6 @@ interface LeaderboardModalProps {
   dateKey: string;
   dailyRounds: DailyRoundConfig[];
   dailyResults: DailyRoundResult[];
-  initialDailyRoundIdx: number;
   playerName: string;
   onPlayerNameChange: (name: string) => void;
   taScoreKey?: number;
@@ -22,7 +21,6 @@ export function LeaderboardModal({
   dateKey,
   dailyRounds,
   dailyResults,
-  initialDailyRoundIdx,
   playerName,
   onPlayerNameChange,
   taScoreKey = 0,
@@ -34,7 +32,6 @@ export function LeaderboardModal({
         dateKey={dateKey}
         dailyRounds={dailyRounds}
         dailyResults={dailyResults}
-        activeRoundIdx={initialDailyRoundIdx}
         playerName={playerName}
         onPlayerNameChange={onPlayerNameChange}
         taScoreKey={taScoreKey}

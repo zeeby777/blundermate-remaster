@@ -819,7 +819,6 @@ function BlundermateArena({
               dateKey={game.dateKey}
               dailyRounds={game.dailyRounds}
               dailyResults={game.dailyResults}
-              activeRoundIdx={game.dailyRoundIdx}
               playerName={playerName}
               onPlayerNameChange={handlePlayerNameChange}
               taScoreKey={game.taRecord.totalRuns + game.leaderboardVersion}
@@ -873,7 +872,6 @@ function BlundermateArena({
         dateKey={game.dateKey}
         dailyRounds={game.dailyRounds}
         dailyResults={game.dailyResults}
-        initialDailyRoundIdx={game.dailyRoundIdx}
         playerName={playerName}
         onPlayerNameChange={handlePlayerNameChange}
         taScoreKey={game.taRecord.totalRuns + game.leaderboardVersion}
