@@ -6,7 +6,7 @@ const ALL_PUZZLES = JSON.parse(readFileSync(PUZZLES_PATH, "utf8"));
 
 const DAILY_TOTAL_ELO = -2800;
 const DAILY_MIN_ELO_PER_GAME = -100;
-const EPOCH_UTC_MS = Date.UTC(2026, 11, 7);
+const EPOCH_UTC_MS = Date.UTC(2026, 11, 12);
 
 const DAILY_SCORE_BANDS = [
   [5, 34],
