@@ -7,11 +7,9 @@ import chess
 
 
 def load_raw_puzzles(raw_dir: Path) -> list[dict]:
-    """Load and deduplicate raw puzzles from old and new JSON dumps."""
+    """Load and deduplicate raw puzzles from JSON dump."""
     with (raw_dir / "puzzles.json").open("r", encoding="utf-8") as f:
-        new_dump = json.load(f)
-    with (raw_dir / "puzzles_old.json").open("r", encoding="utf-8") as f:
-        old_dump = json.load(f)
+        dump = json.load(f)
 
     def flatten(dump):
         items = []
@@ -23,10 +21,8 @@ def load_raw_puzzles(raw_dir: Path) -> list[dict]:
         return items
 
     by_fen: dict[str, dict] = {}
-    for p in flatten(old_dump):
-        by_fen[p["fen"]] = dict(p)
 
-    for p in flatten(new_dump):
+    for p in flatten(dump):
         fen = p["fen"]
         existing = by_fen.get(fen)
         merged = dict(p)
