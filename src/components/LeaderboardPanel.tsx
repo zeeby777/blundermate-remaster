@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
+import { containsProfanity } from "../../shared/profanity.mjs";
 import type {
   DailyRoundConfig,
   DailyRoundResult,
@@ -56,6 +57,8 @@ export function LeaderboardPanel({
   const [taPeriod, setTaPeriod] = useState<TimeAttackPeriod>("all-time");
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(playerName);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const errorTimerRef = useRef<number | null>(null);
   const [remoteDaily, setRemoteDaily] = useState<RemoteDailyLeaderboard | null>(
     null
   );
@@ -132,7 +135,31 @@ export function LeaderboardPanel({
     );
   }, [taPeriod, dateKey, playerName, taScoreKey, remoteTaRuns, deviceId]);
 
+  useEffect(
+    () => () => {
+      if (errorTimerRef.current !== null) {
+        window.clearTimeout(errorTimerRef.current);
+      }
+    },
+    []
+  );
+
   const commitName = () => {
+    const trimmed = draftName.trim();
+    if (trimmed && containsProfanity(trimmed)) {
+      setDraftName(playerName);
+      setEditingName(false);
+      setNameError("Name not allowed");
+      if (errorTimerRef.current !== null) {
+        window.clearTimeout(errorTimerRef.current);
+      }
+      errorTimerRef.current = window.setTimeout(() => {
+        setNameError(null);
+        errorTimerRef.current = null;
+      }, 2800);
+      return;
+    }
+    setNameError(null);
     const saved = savePlayerName(draftName);
     onPlayerNameChange(saved);
     setDraftName(saved);
@@ -203,17 +230,25 @@ export function LeaderboardPanel({
             />
           </form>
         ) : (
-          <button
-            onClick={() => {
-              setDraftName(playerName);
-              setEditingName(true);
-            }}
-            className="inline-flex items-center gap-1 text-xs text-[#9C968B] hover:text-[#ECE8DF] transition cursor-pointer"
-            title="Edit handle"
-          >
-            <span className="tabular-nums">{playerName}</span>
-            <Pencil className="w-3 h-3" />
-          </button>
+          <div className="flex items-center gap-2">
+            {nameError && (
+              <span className="text-[11px] text-[#E5786E]" role="alert">
+                {nameError}
+              </span>
+            )}
+            <button
+              onClick={() => {
+                setNameError(null);
+                setDraftName(playerName);
+                setEditingName(true);
+              }}
+              className="inline-flex items-center gap-1 text-xs text-[#9C968B] hover:text-[#ECE8DF] transition cursor-pointer"
+              title="Edit handle"
+            >
+              <span className="tabular-nums">{playerName}</span>
+              <Pencil className="w-3 h-3" />
+            </button>
+          </div>
         )}
       </div>
 

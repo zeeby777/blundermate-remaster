@@ -218,4 +218,35 @@ describe("SQLite database (server/db.mjs)", () => {
       shares: 1,
     });
   });
+
+  it("scrubs profane or slur nicknames to Anonymous on daily and Time Attack writes", () => {
+    const db = makeDb();
+    db.recordDailyRound({
+      dateKey: "2026-12-12",
+      roundIndex: 0,
+      puzzleId: "p-0",
+      deviceId: "pc-bad",
+      playerName: "n1gg3r_boy",
+      solved: true,
+      timeUsedSec: 3.5,
+      elo: -400,
+      tier: "INSTANT",
+      wrongAttempts: 0,
+    });
+    db.recordTimeAttackRun({
+      id: "bad-ta",
+      dateKey: "2026-12-12",
+      deviceId: "pc-bad",
+      playerName: "f.u.c.k",
+      solvedCount: 5,
+      score: 1200,
+      avgSolveSec: 4.5,
+    });
+
+    const daily = db.getDailyLeaderboard("2026-12-12");
+    expect(daily.rounds[0][0].name).toBe("Anonymous");
+
+    const ta = db.getTimeAttackRuns("daily", "2026-12-12");
+    expect(ta[0].playerName).toBe("Anonymous");
+  });
 });

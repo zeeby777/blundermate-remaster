@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { openBlunderDb } from "./db.mjs";
 import { getDailyRoundsPayload, pickTimeAttackBatch } from "./puzzles.mjs";
+import { containsProfanity } from "../shared/profanity.mjs";
 
 const PORT = Number(process.env.PORT || 3001);
 const DB_PATH = process.env.BLUNDERMATE_DB_PATH || "data/blundermate.db";
@@ -183,6 +184,10 @@ const server = createServer(async (req, res) => {
       const body = await readJsonBody(req);
       if (!body.deviceId || !body.playerName) {
         sendJson(res, 400, { error: "Invalid player name payload" });
+        return;
+      }
+      if (containsProfanity(body.playerName)) {
+        sendJson(res, 400, { error: "Disallowed player name" });
         return;
       }
       db.updatePlayerName(body);

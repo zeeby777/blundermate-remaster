@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { containsProfanity } from "../../shared/profanity.mjs";
 import { Modal } from "./Modal";
 
 interface NamePromptModalProps {
@@ -15,14 +16,22 @@ export function NamePromptModal({
   onStayAnonymous,
 }: NamePromptModalProps) {
   const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (value.trim()) {
-      onSave(value.trim());
-    } else {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setError(null);
       onStayAnonymous();
+      return;
     }
+    if (containsProfanity(trimmed)) {
+      setError("That name isn't allowed. Please pick another.");
+      return;
+    }
+    setError(null);
+    onSave(trimmed);
   };
 
   return (
@@ -38,15 +47,25 @@ export function NamePromptModal({
           <span className="tabular-nums text-[#ECE8DF]">{guestHandle}</span>.
         </p>
 
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="Your name"
-          maxLength={18}
-          autoFocus
-          className="w-full rounded border border-[#36322C] bg-[#161512] px-3 py-2.5 text-sm text-[#ECE8DF] placeholder-[#5E5951] outline-none focus:border-[#6D914E] transition"
-        />
+        <div className="space-y-1.5">
+          <input
+            type="text"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              if (error) setError(null);
+            }}
+            placeholder="Your name"
+            maxLength={18}
+            autoFocus
+            className="w-full rounded border border-[#36322C] bg-[#161512] px-3 py-2.5 text-sm text-[#ECE8DF] placeholder-[#5E5951] outline-none focus:border-[#6D914E] transition"
+          />
+          {error && (
+            <p className="text-xs text-[#E5786E]" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
 
         <div className="grid grid-cols-2 gap-2">
           <button

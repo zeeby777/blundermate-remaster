@@ -4,6 +4,7 @@ import type {
   TimeAttackPeriodBest,
   TimeAttackRecord,
 } from "../types/puzzle";
+import { containsProfanity } from "../../shared/profanity.mjs";
 
 const DAILY_STORAGE_KEY = "blundermate_daily_v5";
 const TIME_ATTACK_STORAGE_KEY = "blundermate_time_attack_v2";
@@ -311,7 +312,9 @@ export function hasPromptedName(): boolean {
 export function loadPlayerName(): string {
   const prefs = loadPrefs();
   const name = prefs.playerName?.trim();
-  return name && name.length > 0 ? name : getGuestHandle();
+  return name && name.length > 0 && !containsProfanity(name)
+    ? name
+    : getGuestHandle();
 }
 
 export function savePlayerName(name: string): string {
@@ -321,6 +324,13 @@ export function savePlayerName(name: string): string {
     const guest = prefs.guestHandle || getGuestHandle();
     savePrefs({ ...prefs, guestHandle: guest, playerName: undefined, namePrompted: true });
     return guest;
+  }
+  if (containsProfanity(clean)) {
+    const existing = prefs.playerName?.trim();
+    if (existing && !containsProfanity(existing)) {
+      return existing;
+    }
+    return prefs.guestHandle || getGuestHandle();
   }
   savePrefs({ ...prefs, playerName: clean, namePrompted: true });
   return clean;
