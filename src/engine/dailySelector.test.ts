@@ -26,6 +26,13 @@ describe("dailySelector", () => {
     expect(dayA1.map((r) => r.puzzle.id)).toEqual(dayA2.map((r) => r.puzzle.id));
     expect(new Set(dayA1.map((r) => r.puzzle.id)).size).toBe(5);
     expect(dayB.map((r) => r.puzzle.id)).not.toEqual(dayA1.map((r) => r.puzzle.id));
+    expect(dayA1.map((r) => r.puzzle.difficultyTier)).toEqual([
+      "Easy",
+      "Medium",
+      "Hard",
+      "Very Hard",
+      "Diabolical",
+    ]);
 
     const totalMax = dayA1.reduce((sum, r) => sum + r.maxElo, 0);
     expect(totalMax).toBe(DAILY_TOTAL_ELO);
@@ -83,7 +90,8 @@ describe("dailySelector", () => {
     expect(getTimeAttackBonus("Easy")).toBe(4);
     expect(getTimeAttackBonus("Medium")).toBe(6);
     expect(getTimeAttackBonus("Hard")).toBe(8);
-    expect(getTimeAttackBonus("Diabolical")).toBe(10);
+    expect(getTimeAttackBonus("Very Hard")).toBe(10);
+    expect(getTimeAttackBonus("Diabolical")).toBe(12);
   });
 
   it("picks unseen puzzles in Time Attack and resets gracefully when exhausted", () => {

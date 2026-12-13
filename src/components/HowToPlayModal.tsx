@@ -94,7 +94,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
             <span className="tabular-nums text-[#ECE8DF]">
               {TIME_ATTACK_START_SEC} seconds
             </span>
-            . Solving a puzzle adds 4 to 10 seconds depending on difficulty;
+            . Solving a puzzle adds 4 to 12 seconds depending on difficulty;
             wrong moves cost{" "}
             <span className="tabular-nums text-[#D94A3D]">
               {TA_WRONG_PENALTY_SEC}s

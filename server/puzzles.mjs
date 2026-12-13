@@ -10,10 +10,10 @@ const EPOCH_UTC_MS = Date.UTC(2026, 11, 12);
 
 const DAILY_SCORE_BANDS = [
   [5, 34],
-  [30, 52],
-  [48, 67],
-  [64, 81],
-  [78, 99],
+  [35, 61],
+  [62, 81],
+  [82, 103],
+  [104, 125],
 ];
 
 function hashString(input) {
@@ -102,8 +102,8 @@ function getTaDifficultyRange(solvedCount) {
   if (solvedCount < 2) return [5, 45];
   if (solvedCount < 5) return [28, 66];
   if (solvedCount < 10) return [45, 84];
-  if (solvedCount < 16) return [58, 95];
-  return [68, 99];
+  if (solvedCount < 16) return [58, 103];
+  return [72, 125];
 }
 
 export function pickTimeAttackBatch(

@@ -4088,5 +4088,839 @@
             "averageLichessElo": 1788,
             "link": "https://lichess.org/db1a2wu7"
         }
+    ],
+    [
+        {
+            "id": "6FT970BO",
+            "fen": "8/5Q2/8/1kp1p3/2q5/1K3P2/1P6/8 w - - 1 45",
+            "eval": "M21",
+            "averageLichessElo": 1534,
+            "link": "https://lichess.org/umzbpxp3"
+        },
+        {
+            "id": "ZTWFWYIC",
+            "fen": "5r1k/p4ppp/3Q2N1/4P3/4bP2/7q/Pr5P/R5K1 b - - 2 26",
+            "eval": "M4",
+            "averageLichessElo": 1717,
+            "link": "https://lichess.org/guve6pev"
+        },
+        {
+            "id": "H6SYFDQB",
+            "fen": "4r3/1k1R2pp/1p3p1n/1N6/1nP5/1P2rP2/1K4PP/5B1R b - - 0 22",
+            "eval": -0.74,
+            "averageLichessElo": 1605,
+            "link": "https://lichess.org/yluco0yf"
+        },
+        {
+            "id": "8NO41B12",
+            "fen": "8/pp4pp/2p5/5kP1/2Rr3P/1P3P2/P2rK3/2R5 w - - 7 41",
+            "eval": -0.92,
+            "averageLichessElo": 1921,
+            "link": "https://lichess.org/vsnreh62"
+        },
+        {
+            "id": "PF18VHYG",
+            "fen": "3r4/5p2/5k1p/p1NpR3/2bP1Pp1/P5R1/1r1K1P1P/8 w - - 1 39",
+            "eval": -0.87,
+            "averageLichessElo": 1752,
+            "link": "https://lichess.org/5ug00swn"
+        },
+        {
+            "id": "7OA9Z3NF",
+            "fen": "3R4/1p2nrk1/p4Np1/6P1/8/P5P1/6K1/8 b - - 2 37",
+            "eval": -0.83,
+            "averageLichessElo": 1746,
+            "link": "https://lichess.org/824rxgtt"
+        },
+        {
+            "id": "CNRJDR6I",
+            "fen": "2r2r2/2R3pp/kp6/1N1Pp3/P3P3/1P6/6PP/6K1 w - - 1 28",
+            "eval": "M1",
+            "averageLichessElo": 1669,
+            "link": "https://lichess.org/72dxi0kt"
+        },
+        {
+            "id": "01QGU8HK",
+            "fen": "7r/1b3p1k/7p/p1pq3Q/2p2B2/P4pP1/1P3K1P/8 b - - 1 32",
+            "eval": "M6",
+            "averageLichessElo": 1683,
+            "link": "https://lichess.org/gn3ramrl"
+        },
+        {
+            "id": "6M6FG124",
+            "fen": "r1r3k1/2q1b1p1/4ppP1/1p1pP3/p7/3Q4/PPPB1P2/2KR3R w - - 0 24",
+            "eval": "M4",
+            "averageLichessElo": 1779,
+            "link": "https://lichess.org/a9zi4bip"
+        },
+        {
+            "id": "0OZQG1C9",
+            "fen": "4r2k/1p3R1p/1b6/p7/8/1Kp5/PP2q2P/6R1 b - - 3 33",
+            "eval": "M3",
+            "averageLichessElo": 1746,
+            "link": "https://lichess.org/roy460ms"
+        },
+        {
+            "id": "HPBU3Q3O",
+            "fen": "r2k4/pbp2Q2/1p1p4/1P1Pp3/P1P2p2/2K2P2/5q2/5r2 b - - 21 52",
+            "eval": "M3",
+            "averageLichessElo": 1643,
+            "link": "https://lichess.org/3ujl0j2a"
+        },
+        {
+            "id": "X9LAPNPE",
+            "fen": "3rr1k1/1b3ppp/p4q2/1p6/2pB4/2P2B2/PPQ2PPP/RN2R1K1 b - - 0 23",
+            "eval": "M1",
+            "averageLichessElo": 1556,
+            "link": "https://lichess.org/cbq7gpue"
+        },
+        {
+            "id": "VUUFGI98",
+            "fen": "q3r1k1/2R2b2/p1p2n1p/3p2p1/3P4/2P3B1/P1PQ1PPP/6K1 w - - 0 26",
+            "eval": -0.9,
+            "averageLichessElo": 1585,
+            "link": "https://lichess.org/wnu17yjt"
+        },
+        {
+            "id": "X82K4OG4",
+            "fen": "1r4k1/5p2/3p2r1/3B2Qp/P2bP1bN/3P2P1/1P5P/1R2R2K w - - 13 33",
+            "eval": 16.49,
+            "averageLichessElo": 1627,
+            "link": "https://lichess.org/azhtox26"
+        },
+        {
+            "id": "JEQU58OU",
+            "fen": "2k5/ppp5/8/4p3/1P1bPpr1/P7/R6K/5R2 w - - 0 34",
+            "eval": -0.99,
+            "averageLichessElo": 1762,
+            "link": "https://lichess.org/txlnz5an"
+        },
+        {
+            "id": "RRI3Y35U",
+            "fen": "2k5/ppp5/8/1P1B1P1p/P5n1/3R1K2/2q5/8 w - - 0 40",
+            "eval": "M2",
+            "averageLichessElo": 1593,
+            "link": "https://lichess.org/1lpmk9pc"
+        },
+        {
+            "id": "FCBTO5EP",
+            "fen": "r2q1r1k/2pn1ppn/3p3p/1p1PpNb1/1P2P2P/6Q1/P1B2PP1/R1B1R1K1 b - - 0 21",
+            "eval": -0.89,
+            "averageLichessElo": 1633,
+            "link": "https://lichess.org/m33z0iyc"
+        },
+        {
+            "id": "LB3FXMDV",
+            "fen": "rn1qkb1r/4npp1/p1bp3p/1p1Np3/4P3/PB2BN2/1PP2PPP/R2Q1RK1 b kq - 3 12",
+            "eval": -0.95,
+            "averageLichessElo": 1551,
+            "link": "https://lichess.org/giqlym3e"
+        },
+        {
+            "id": "XS0I7JOG",
+            "fen": "r4rk1/p1p3pp/bpq1pn2/4Q3/8/2BP4/PPP3PP/2KR1B1R b - - 2 14",
+            "eval": -0.99,
+            "averageLichessElo": 1526,
+            "link": "https://lichess.org/8u48kf5l"
+        },
+        {
+            "id": "4TKPAKCL",
+            "fen": "5rk1/2Q2ppp/8/4P3/8/1P6/q5rP/3R1R1K w - - 0 25",
+            "eval": "M3",
+            "averageLichessElo": 1571,
+            "link": "https://lichess.org/v6omn7er"
+        },
+        {
+            "id": "7WZ1CLCS",
+            "fen": "6r1/ppb1kp1p/2q1p3/5p2/1P2N3/2P5/4QPPP/3R2K1 w - - 0 24",
+            "eval": -0.95,
+            "averageLichessElo": 1945,
+            "link": "https://lichess.org/87jrd4g9"
+        },
+        {
+            "id": "E5WTGF3C",
+            "fen": "1R6/B1r2R2/7p/6p1/k3np2/8/6PP/6K1 b - - 1 40",
+            "eval": "M1",
+            "averageLichessElo": 1738,
+            "link": "https://lichess.org/gmxfe2ss"
+        },
+        {
+            "id": "3JJWDRBQ",
+            "fen": "r6r/ppq2p1k/2p1pPp1/2P3QP/2P5/P6P/8/3R1RK1 b - - 0 27",
+            "eval": -0.98,
+            "averageLichessElo": 1713,
+            "link": "https://lichess.org/8aqxe94k"
+        },
+        {
+            "id": "M4Z5I5O3",
+            "fen": "3r2k1/6p1/5b1R/1qrp4/1p4P1/1B1Q3P/PPP5/1K3R2 w - - 1 33",
+            "eval": "M5",
+            "averageLichessElo": 2130,
+            "link": "https://lichess.org/7ugvubgx"
+        }
+    ],
+    [
+        {
+            "id": null,
+            "fen": "r4knr/p1pQ3p/1p2Rpp1/1B3p2/1q2b3/2N5/PPP5/1K2R3 w - - 10 25",
+            "eval": 6.46,
+            "averageLichessElo": 1900,
+            "link": "https://lichess.org/game/3PBQlfKO"
+        },
+        {
+            "id": null,
+            "fen": "r3k1r1/ppp2pq1/3b4/4P2Q/3P1p2/6P1/PP3PN1/R3R1K1 w q - 1 22",
+            "eval": 7.52,
+            "averageLichessElo": 2303,
+            "link": "https://lichess.org/game/cJO3DD5J"
+        },
+        {
+            "id": null,
+            "fen": "r4k1r/pbp1qp2/1p2p3/7n/3P4/2PQ3R/PPB2PPP/4R1K1 b - - 1 21",
+            "eval": 4.36,
+            "averageLichessElo": 2117,
+            "link": "https://lichess.org/game/jJuDKBip"
+        },
+        {
+            "id": null,
+            "fen": "4n2r/p3kp2/b3B3/4Pp1p/2r2N1P/6P1/P4P2/2RR2K1 b - - 0 27",
+            "eval": 0.03,
+            "averageLichessElo": 2674,
+            "link": "https://lichess.org/game/e74i5Hw7"
+        },
+        {
+            "id": null,
+            "fen": "r3r1k1/bpp2pp1/3P3p/pP6/P2P1p2/2P4P/2B2PP1/3RR1K1 b - - 0 26",
+            "eval": -1.88,
+            "averageLichessElo": 1894,
+            "link": "https://lichess.org/game/FSsfoNki"
+        },
+        {
+            "id": null,
+            "fen": "1r6/p1k2p1p/2rq2b1/6P1/Q2p1P1P/1P1P3B/P1P5/1K1R4 b - - 10 31",
+            "eval": 5.96,
+            "averageLichessElo": 1776,
+            "link": "https://lichess.org/game/4IMtx473"
+        },
+        {
+            "id": null,
+            "fen": "r2qr3/ppp5/2kp1n2/5pQ1/8/2N1RP2/PPP3P1/2KR4 b - - 8 24",
+            "eval": -2.65,
+            "averageLichessElo": 1872,
+            "link": "https://lichess.org/game/dKLyRplI"
+        },
+        {
+            "id": null,
+            "fen": "4q1k1/p1p2ppp/2p5/8/Q7/4P2P/P1Pr2P1/5R1K b - - 2 21",
+            "eval": 0.32,
+            "averageLichessElo": 2016,
+            "link": "https://lichess.org/game/e4urp2uC"
+        },
+        {
+            "id": null,
+            "fen": "8/1p3rk1/p1p2p1p/2Q1p1pP/4P1P1/1P2PR2/P1Pqr3/5R1K w - - 7 38",
+            "eval": -0.32,
+            "averageLichessElo": 2043,
+            "link": "https://lichess.org/game/A6uNGY5j"
+        },
+        {
+            "id": null,
+            "fen": "1b3rk1/5ppp/p7/1p6/8/1Q3B1P/PP3PPq/3rRK2 w - - 0 25",
+            "eval": 0.07,
+            "averageLichessElo": 1874,
+            "link": "https://lichess.org/game/sMGa4egY"
+        },
+        {
+            "id": null,
+            "fen": "r3kb1r/pp4p1/6q1/3b1p2/3P3p/3P4/PP2BPPP/R1BQK2R w KQkq - 1 19",
+            "eval": 0.96,
+            "averageLichessElo": 2560,
+            "link": "https://lichess.org/game/Ee4pUrWZ"
+        },
+        {
+            "id": null,
+            "fen": "r1bqk1nr/pp1p1pbp/2nBp1p1/8/2B1P3/1QN5/PP3PPP/R3K1NR b KQkq - 3 8",
+            "eval": 0.36,
+            "averageLichessElo": 2322,
+            "link": "https://lichess.org/game/lK71iWxw"
+        },
+        {
+            "id": null,
+            "fen": "2k5/pp4b1/3pq3/PPpNp1p1/4P1P1/3KPRQr/2P4r/R7 w - - 17 31",
+            "eval": 6.33,
+            "averageLichessElo": 2180,
+            "link": "https://lichess.org/game/TUjEJxIv"
+        },
+        {
+            "id": null,
+            "fen": "4k2r/r1q1npp1/p1N5/3p3p/1p3Pb1/3B1N2/PPP1Q1PP/2KR3R b k - 0 18",
+            "eval": -1.53,
+            "averageLichessElo": 2082,
+            "link": "https://lichess.org/game/yZAVsaka"
+        },
+        {
+            "id": null,
+            "fen": "r2q1rk1/p3bppp/1pn1p3/8/3NR3/2P3P1/PP3PBP/R1BQ1K2 w - - 1 14",
+            "eval": 7.36,
+            "averageLichessElo": 2330,
+            "link": "https://lichess.org/game/1yTYd6hq"
+        },
+        {
+            "id": null,
+            "fen": "1rq2r1k/2pb2p1/p1pb1n1p/8/1PQN1N2/P3P3/1B3PPP/R4RK1 b - - 2 20",
+            "eval": -2.68,
+            "averageLichessElo": 1912,
+            "link": "https://lichess.org/game/WP0If0Fx"
+        },
+        {
+            "id": null,
+            "fen": "r1b1k2r/pp2b2p/2p1P3/5ppN/2p3n1/2N3P1/PP1RPPBP/R5K1 b kq - 1 17",
+            "eval": 1.76,
+            "averageLichessElo": 2636,
+            "link": "https://lichess.org/game/8ZciaJVp"
+        },
+        {
+            "id": null,
+            "fen": "r1bqkb1r/p2p1ppp/2p1p3/3nP3/4N3/8/PPP2PPP/R1BQKB1R b KQkq - 2 8",
+            "eval": -0.59,
+            "averageLichessElo": 2376,
+            "link": "https://lichess.org/game/Gdhn6Djh"
+        },
+        {
+            "id": null,
+            "fen": "3r3k/6p1/7p/2q1pQ2/P1BbPp2/1P6/2P3PP/3R3K b - - 5 30",
+            "eval": -2.38,
+            "averageLichessElo": 1808,
+            "link": "https://lichess.org/game/szhVeLZc"
+        },
+        {
+            "id": null,
+            "fen": "r1b1k2r/ppp3p1/2n5/7p/P1BP4/1QP1BpP1/1P3K2/R5Nq w kq - 0 20",
+            "eval": 2.35,
+            "averageLichessElo": 2534,
+            "link": "https://lichess.org/game/uSuv8BVZ"
+        },
+        {
+            "id": null,
+            "fen": "1r1qr1k1/2pb3p/1p1n2p1/pP1N1p2/2P5/2Q2n2/P2N2PP/4RR1K w - - 0 28",
+            "eval": 1.61,
+            "averageLichessElo": 2258,
+            "link": "https://lichess.org/game/U3u7Rp9F"
+        },
+        {
+            "id": null,
+            "fen": "rn1qkb1r/pp3ppp/2p1p3/8/2BP4/4BQ2/PPP3PP/2KR3R b kq - 1 11",
+            "eval": -0.71,
+            "averageLichessElo": 2311,
+            "link": "https://lichess.org/game/4xIzm8x6"
+        },
+        {
+            "id": null,
+            "fen": "r4rk1/2q1b1p1/3pn1p1/p3p3/1p2PP2/4B3/PPP4Q/1NKR3R b - - 1 22",
+            "eval": 3.89,
+            "averageLichessElo": 1780,
+            "link": "https://lichess.org/game/PK1SIXK5"
+        },
+        {
+            "id": null,
+            "fen": "r6k/1b3pp1/p1q1p2p/4P1NQ/8/5P2/3r2PP/1B3RK1 b - - 2 29",
+            "eval": 5.15,
+            "averageLichessElo": 2157,
+            "link": "https://lichess.org/game/CY0bcLGS"
+        },
+        {
+            "id": null,
+            "fen": "2r2rk1/pb2pp1p/p1qp2p1/4b3/8/1N1QBP1P/PPP3P1/R2R2K1 w - - 1 19",
+            "eval": -0.95,
+            "averageLichessElo": 2719,
+            "link": "https://lichess.org/game/DBiwEn7c"
+        },
+        {
+            "id": null,
+            "fen": "r4rk1/pbqn1pb1/2p1p1p1/2pp2Np/P3PPPQ/1PNP4/2PB3P/R4RK1 b - - 0 15",
+            "eval": -1.12,
+            "averageLichessElo": 2018,
+            "link": "https://lichess.org/game/A9CUtpkP"
+        },
+        {
+            "id": null,
+            "fen": "rnbqkb1r/1p2pp1p/p4np1/8/2BN4/5Q2/PP3PPP/RNB2RK1 b kq - 0 10",
+            "eval": 5.86,
+            "averageLichessElo": 2149,
+            "link": "https://lichess.org/game/8u5TMSes"
+        },
+        {
+            "id": null,
+            "fen": "r1bqr3/ppp2pk1/2n4R/3p2p1/3P4/1BPQ1NP1/P4PP1/2KR4 b - - 0 16",
+            "eval": -3.38,
+            "averageLichessElo": 1704,
+            "link": "https://lichess.org/game/YroyX8DX"
+        },
+        {
+            "id": null,
+            "fen": "r3r1k1/p1p2ppp/2pp4/5b2/2PB4/1P5P/P4PP1/R3R1K1 b - - 0 19",
+            "eval": 0.39,
+            "averageLichessElo": 1814,
+            "link": "https://lichess.org/game/WRvHE6Lj"
+        },
+        {
+            "id": null,
+            "fen": "4rk2/8/p3p1Q1/3p2P1/3PpP2/5q2/3K1B2/2R5 w - - 9 43",
+            "eval": 4.75,
+            "averageLichessElo": 1758,
+            "link": "https://lichess.org/game/IgpDMlvz"
+        },
+        {
+            "id": null,
+            "fen": "5bkr/pp4p1/2p2nQ1/2qp2P1/5BP1/2N2PKp/PPP5/4R3 b - - 0 25",
+            "eval": -0.0,
+            "averageLichessElo": 2096,
+            "link": "https://lichess.org/game/QgXo4sZu"
+        },
+        {
+            "id": null,
+            "fen": "rn1q1rk1/3b1p2/2p3pb/p2p2NQ/5p1P/1PN1P3/PB1P4/2KR2R1 b - - 0 19",
+            "eval": 5.46,
+            "averageLichessElo": 1775,
+            "link": "https://lichess.org/game/ufyCmJUr"
+        },
+        {
+            "id": null,
+            "fen": "5r2/6bk/1p4pp/1q2p3/r3B3/2P2P2/1B1Q2PP/1R3R1K w - - 2 27",
+            "eval": 8.38,
+            "averageLichessElo": 2234,
+            "link": "https://lichess.org/game/W24wvlOa"
+        },
+        {
+            "id": null,
+            "fen": "r1bqkb1r/pp1p1ppp/4p3/1NpnP3/5P2/5N2/PPPP2PP/R1BQ1RK1 b kq - 2 8",
+            "eval": 0.06,
+            "averageLichessElo": 1855,
+            "link": "https://lichess.org/game/QBvAOf8T"
+        },
+        {
+            "id": null,
+            "fen": "8/4bpk1/BN1p2p1/3Pp1n1/1P2P3/4BPPq/8/5QK1 w - - 3 41",
+            "eval": 7.69,
+            "averageLichessElo": 2103,
+            "link": "https://lichess.org/game/VD8dJIJi"
+        },
+        {
+            "id": null,
+            "fen": "rnbqkbnr/p7/2pp1pp1/1p2N2p/3P1P2/1B2P3/PPP3PP/RNBQK2R b KQkq - 0 8",
+            "eval": 1.61,
+            "averageLichessElo": 1710,
+            "link": "https://lichess.org/game/4gIZDWRM"
+        },
+        {
+            "id": null,
+            "fen": "r3r1k1/ppqn1ppp/5B2/1P5b/P1p5/5N1P/2PN1PP1/R2QR1K1 b - - 0 17",
+            "eval": 0.35,
+            "averageLichessElo": 2071,
+            "link": "https://lichess.org/game/swEOUP67"
+        },
+        {
+            "id": null,
+            "fen": "2r5/pp4kp/4brp1/q3p3/3n3Q/P1NB1P2/1PP4P/2KR3R w - - 3 22",
+            "eval": -2.46,
+            "averageLichessElo": 2192,
+            "link": "https://lichess.org/game/FE1KUxdT"
+        },
+        {
+            "id": null,
+            "fen": "2k2r2/ppp2r1p/7B/4K3/Nn6/7P/1P1R2P1/8 w - - 1 33",
+            "eval": -0.18,
+            "averageLichessElo": 1764,
+            "link": "https://lichess.org/game/6JmoD1fz"
+        },
+        {
+            "id": null,
+            "fen": "3k4/8/p2pRNp1/b2P4/6P1/1K6/P6r/8 b - - 1 46",
+            "eval": -0.67,
+            "averageLichessElo": 2274,
+            "link": "https://lichess.org/game/uYrmZUB3"
+        },
+        {
+            "id": null,
+            "fen": "r1bqkb1r/pp2nppp/3p4/1N1Pp3/2P5/8/PP3PPP/R1BQKB1R b KQkq - 0 9",
+            "eval": -0.41,
+            "averageLichessElo": 2364,
+            "link": "https://lichess.org/game/jd2NLFjP"
+        },
+        {
+            "id": null,
+            "fen": "r3r1k1/p4ppp/2q2n2/2bp4/1P1Q1B2/8/P1P2PPP/R3R1K1 w - - 0 17",
+            "eval": 1.15,
+            "averageLichessElo": 1722,
+            "link": "https://lichess.org/game/nhKuEbqQ"
+        },
+        {
+            "id": null,
+            "fen": "r4rk1/pp1q1ppp/2p5/2Q5/3NpP2/2N1Pb2/P4P1P/R1R3K1 w - - 5 23",
+            "eval": 3.57,
+            "averageLichessElo": 1870,
+            "link": "https://lichess.org/game/l9X9GENa"
+        },
+        {
+            "id": null,
+            "fen": "4r1k1/ppp1r3/1n4B1/4R1qp/3P4/8/PPP4Q/1K5R b - - 0 24",
+            "eval": -3.36,
+            "averageLichessElo": 1870,
+            "link": "https://lichess.org/game/fDFg3yHR"
+        },
+        {
+            "id": null,
+            "fen": "r7/7k/p1p1q1rp/1p2p1p1/4Q3/1P1P3P/1PP2PR1/4R2K w - - 2 31",
+            "eval": 0.55,
+            "averageLichessElo": 1747,
+            "link": "https://lichess.org/game/VRVCGVRm"
+        },
+        {
+            "id": null,
+            "fen": "r2k3r/3n1pp1/4p1p1/1B1p4/NQ3Pn1/1P2q2P/P5P1/R4R1K w - - 2 21",
+            "eval": 0.0,
+            "averageLichessElo": 1834,
+            "link": "https://lichess.org/game/6YcUIN4G"
+        },
+        {
+            "id": null,
+            "fen": "r4rk1/p2q1pbp/1p1pbpp1/2p5/2P1P3/2QP1N2/PBP2PPP/R4RK1 b - - 3 14",
+            "eval": 0.27,
+            "averageLichessElo": 1969,
+            "link": "https://lichess.org/game/2khs65vC"
+        },
+        {
+            "id": null,
+            "fen": "5rk1/pb3ppp/2qrpb2/2p5/P1B5/1PP1QP2/6PP/R1B1R1K1 w - - 1 18",
+            "eval": -0.34,
+            "averageLichessElo": 1718,
+            "link": "https://lichess.org/game/ZPH9gEcW"
+        },
+        {
+            "id": null,
+            "fen": "r4rk1/p1p3p1/2P1b2p/8/Q3Pb2/2N3Pq/PPP2P1P/R4RK1 w - - 0 19",
+            "eval": -2.74,
+            "averageLichessElo": 1977,
+            "link": "https://lichess.org/game/jjjffhQB"
+        },
+        {
+            "id": null,
+            "fen": "r4qk1/3n3p/2pBr1p1/1p3p2/p2P3Q/2P4P/PP3PP1/4R1K1 w - - 0 26",
+            "eval": 7.81,
+            "averageLichessElo": 2014,
+            "link": "https://lichess.org/game/iYftSdhD"
+        },
+        {
+            "id": null,
+            "fen": "2kr3r/pppq3p/6p1/4pp2/P7/1QP1P1P1/1P3PP1/R3K2R w KQ - 0 19",
+            "eval": 0.0,
+            "averageLichessElo": 1992,
+            "link": "https://lichess.org/game/xuAiWOvf"
+        },
+        {
+            "id": null,
+            "fen": "r4r1k/p1nQ2pp/1p6/2p1q3/3bP3/P1N2P1P/1P2BP2/1K1R2R1 b - - 6 19",
+            "eval": 1.43,
+            "averageLichessElo": 1706,
+            "link": "https://lichess.org/game/vbE2783i"
+        },
+        {
+            "id": null,
+            "fen": "rn1qkn1r/1b2bpp1/1p2p2p/p1p4N/P3P3/3P2NP/BPP3P1/R1BQ1R1K b kq - 6 17",
+            "eval": -0.54,
+            "averageLichessElo": 1867,
+            "link": "https://lichess.org/game/rg443RaR"
+        },
+        {
+            "id": null,
+            "fen": "3r1bk1/p4pp1/1p2rPn1/1Pp1P2R/P3Q3/3q2B1/4N1PP/R6K w - - 5 29",
+            "eval": -0.55,
+            "averageLichessElo": 1878,
+            "link": "https://lichess.org/game/Yyzn0mIf"
+        },
+        {
+            "id": null,
+            "fen": "2r2rk1/pQ3ppp/3bq3/8/4p3/PP1nP1P1/1B1P1PKP/1R4NR b - - 2 19",
+            "eval": 2.43,
+            "averageLichessElo": 2350,
+            "link": "https://lichess.org/game/eobSAkkR"
+        },
+        {
+            "id": null,
+            "fen": "r3kb1r/1bqp1pp1/p3p3/1p4Bp/3pP1nP/PB1P4/1PPQNPP1/R3K2R w KQkq - 2 13",
+            "eval": 1.54,
+            "averageLichessElo": 1858,
+            "link": "https://lichess.org/game/B7oJwzKP"
+        },
+        {
+            "id": null,
+            "fen": "2r2rk1/1b3pbp/pnq1p1p1/8/3P4/1BN1BP2/PPP3PP/R2QR1K1 w - - 1 19",
+            "eval": 3.58,
+            "averageLichessElo": 2237,
+            "link": "https://lichess.org/game/9kItN7xl"
+        },
+        {
+            "id": null,
+            "fen": "r3r1k1/pppq1ppp/1nnp1b2/3P4/2P5/1PN1Bb2/P3BPPP/2RQ1RK1 w - - 0 14",
+            "eval": 1.09,
+            "averageLichessElo": 2142,
+            "link": "https://lichess.org/game/ne9BHYMd"
+        },
+        {
+            "id": null,
+            "fen": "rn1qkbnr/pp3pp1/4p2p/1NppP3/Q2P4/2P2N2/PP3PPP/R1B2RK1 b kq - 1 10",
+            "eval": -1.68,
+            "averageLichessElo": 1843,
+            "link": "https://lichess.org/game/w6RnQaJN"
+        },
+        {
+            "id": null,
+            "fen": "rb2r1k1/p4p2/2pq2pp/3p1p2/3P4/2N2QPP/PPP2P2/3R1RK1 w - - 0 18",
+            "eval": -0.29,
+            "averageLichessElo": 1700,
+            "link": "https://lichess.org/game/kBgYNOAe"
+        },
+        {
+            "id": null,
+            "fen": "r1b2rk1/pp4bp/2n3p1/3N4/3p2Pq/3P3P/PPPB2B1/R2QR1K1 w - - 1 18",
+            "eval": 2.64,
+            "averageLichessElo": 1765,
+            "link": "https://lichess.org/game/E42oWpUj"
+        },
+        {
+            "id": null,
+            "fen": "r1bq1rk1/pp1nppbp/2pp2p1/8/2PP4/4PNP1/PPQNBPP1/R3K2R b KQ - 2 10",
+            "eval": 0.38,
+            "averageLichessElo": 1732,
+            "link": "https://lichess.org/game/J054jkc3"
+        },
+        {
+            "id": null,
+            "fen": "2k3r1/1b1n4/p3N3/2p1b3/3p4/6P1/PPP2P1P/3R1RK1 w - - 0 24",
+            "eval": 0.74,
+            "averageLichessElo": 1736,
+            "link": "https://lichess.org/game/IQbVNvsz"
+        },
+        {
+            "id": null,
+            "fen": "r2qk2r/pp3pp1/2n1p3/2pp1b2/6nb/1P1P1N2/PBP1PPBP/R2QKN1R w KQkq - 5 11",
+            "eval": -0.11,
+            "averageLichessElo": 2196,
+            "link": "https://lichess.org/game/Bow5ssds"
+        },
+        {
+            "id": null,
+            "fen": "r1bq1rk1/pp1n1p1p/2pb1pp1/3p4/3P4/2PQPN2/PPB2PPP/RN2K2R b KQ - 1 9",
+            "eval": 0.81,
+            "averageLichessElo": 1966,
+            "link": "https://lichess.org/game/Yhr2KGnc"
+        },
+        {
+            "id": null,
+            "fen": "r1b2rk1/1q3p1p/p2p2p1/1p1Nn3/1PPQP1P1/1B5P/P4P2/2KR3R b - - 2 20",
+            "eval": -0.91,
+            "averageLichessElo": 2048,
+            "link": "https://lichess.org/game/bQArHOXS"
+        },
+        {
+            "id": null,
+            "fen": "r1b2rk1/2p1bppp/ppnqpB2/3pN3/3P4/2NBP3/PPQ2PPP/R3K2R b KQ - 0 12",
+            "eval": -0.16,
+            "averageLichessElo": 2015,
+            "link": "https://lichess.org/game/OsNeKxKj"
+        },
+        {
+            "id": null,
+            "fen": "5r1k/6p1/1Q3b2/3p1p2/2bNq3/2B1P3/r4PPP/2RR2K1 w - - 0 29",
+            "eval": 2.53,
+            "averageLichessElo": 1880,
+            "link": "https://lichess.org/game/j1njkIow"
+        },
+        {
+            "id": null,
+            "fen": "1n1q1rk1/RQ3ppp/1n2p3/1Br2b2/8/2N1PN2/1P3PPP/5RK1 b - - 4 18",
+            "eval": -2.3,
+            "averageLichessElo": 2091,
+            "link": "https://lichess.org/game/GwWUX7fK"
+        },
+        {
+            "id": null,
+            "fen": "1r3rk1/5pp1/b2qpn1p/p1p3P1/1pP1Pn2/3PNPN1/PPQ1B2R/6KR b - - 0 26",
+            "eval": 1.34,
+            "averageLichessElo": 1973,
+            "link": "https://lichess.org/game/NoNQ4xAU"
+        },
+        {
+            "id": null,
+            "fen": "r5k1/p4p1p/b5p1/2p1r3/8/2P1B1bP/PP3NP1/R3R1K1 w - - 2 21",
+            "eval": -0.18,
+            "averageLichessElo": 2037,
+            "link": "https://lichess.org/game/XMpK4ZmA"
+        },
+        {
+            "id": null,
+            "fen": "2k2r2/ppp1q1p1/2npp2p/4p3/4P3/3P2NP/PPP2bPK/R1BQ4 w - - 2 17",
+            "eval": -1.71,
+            "averageLichessElo": 2206,
+            "link": "https://lichess.org/game/Cdovngv2"
+        },
+        {
+            "id": null,
+            "fen": "r3k2r/qb1nbpp1/p1n1p2p/1p1pP3/3P4/P1NQBN1P/1PB2PP1/2R2RK1 b kq - 2 15",
+            "eval": -1.15,
+            "averageLichessElo": 1848,
+            "link": "https://lichess.org/game/DE7ewqiy"
+        },
+        {
+            "id": null,
+            "fen": "r4r1k/pppq2pp/2np4/4b3/6N1/2PB1R1P/PP4P1/R2Q2K1 b - - 1 19",
+            "eval": 1.07,
+            "averageLichessElo": 1831,
+            "link": "https://lichess.org/game/TBLIMzJz"
+        },
+        {
+            "id": null,
+            "fen": "r3r1k1/p5pp/2pb4/n7/4Q3/4B3/PPP2PPP/R3K2R b KQ - 0 19",
+            "eval": 3.92,
+            "averageLichessElo": 1931,
+            "link": "https://lichess.org/game/29XIvMXY"
+        },
+        {
+            "id": null,
+            "fen": "8/7k/5p1p/p2b4/1Q6/8/q4PPP/2R3K1 w - - 0 38",
+            "eval": 7.01,
+            "averageLichessElo": 1878,
+            "link": "https://lichess.org/game/pVs8goYR"
+        },
+        {
+            "id": null,
+            "fen": "4r1k1/pp3pp1/2p2qp1/4R3/3P4/2PQ3P/PP2K1P1/8 b - - 2 26",
+            "eval": 1.65,
+            "averageLichessElo": 1746,
+            "link": "https://lichess.org/game/ODk3l3lL"
+        },
+        {
+            "id": null,
+            "fen": "2r2rk1/1b2qppn/p2pp3/7Q/1p2P3/1NN5/PPP3RP/2K3R1 b - - 1 24",
+            "eval": 4.79,
+            "averageLichessElo": 1788,
+            "link": "https://lichess.org/game/2kPfHCqy"
+        }
+    ],
+    [
+        {
+            "id": null,
+            "fen": "r1bqk2r/pp1n1pp1/2pbp2p/8/3PQ3/3B1N2/PPP2PPP/R1B1K2R b KQkq - 0 10",
+            "eval": -0.36,
+            "averageLichessElo": 2162,
+            "link": "https://lichess.org/broadcast/benidorm-chess-open-2026-group-a/round-9/xQLykz1m/ppfdEvSc"
+        },
+        {
+            "id": null,
+            "fen": "r1b1kbr1/1pq1pp2/p2p1n2/P3n1p1/4P1P1/1NN1B3/1PP2P2/R2QKB1R w KQq - 2 13",
+            "eval": 0.83,
+            "averageLichessElo": 2417,
+            "link": "https://lichess.org/broadcast/sachycz-extraliga-202627/round-2/R16dumAx/pETeyJ6x"
+        },
+        {
+            "id": null,
+            "fen": "r3kb1r/1p3ppp/pqn1pn2/3p4/N2P1B2/5B1P/PPP2PP1/R2QK2R b KQkq - 2 11",
+            "eval": 3.13,
+            "averageLichessElo": 1878,
+            "link": "https://lichess.org/broadcast/english-chess-championships-2026-open-blitz/round-1/GBbYN0fg/hlvK0OLh"
+        },
+        {
+            "id": null,
+            "fen": "2r1r1k1/1p3ppp/1q3n2/2bp4/p2N1B2/2P2P2/PPQ3PP/R3R2K w - - 0 19",
+            "eval": -0.05,
+            "averageLichessElo": 1832,
+            "link": "https://lichess.org/broadcast/english-chess-championships-2026-open-blitz/round-1/GBbYN0fg/DxHAfIt9"
+        }
+    ],
+    [
+        {
+            "id": null,
+            "fen": "1kq1r2r/p1p2pp1/1pPb4/3P3p/Q1B2nb1/4B3/P2N1PPP/1R2R1K1 b - - 1 20",
+            "eval": "\u2014",
+            "averageLichessElo": 2550,
+            "link": "https://lichess.org/game/YoMn61lq/black#40"
+        },
+        {
+            "id": null,
+            "fen": "1r4k1/5p1p/p2n1b1P/2Q2p2/q2np3/1P6/P1PB1PPR/2KR4 w - - 0 25",
+            "eval": "\u2014",
+            "averageLichessElo": 2550,
+            "link": "https://lichess.org/game/9YMCQidO#49"
+        },
+        {
+            "id": null,
+            "fen": "2rq1rk1/pb1n2b1/1p1B2pp/3p1Q2/7p/2pB4/PP1N1PP1/2KRR3 w - - 0 21",
+            "eval": "\u2014",
+            "averageLichessElo": 2124,
+            "link": "https://lichess.org/game/VNHGcVNY/black#40"
+        },
+        {
+            "id": null,
+            "fen": "2kr1b1r/pp1n1ppp/Q1p1pn2/7q/4PB2/5N2/PPP1BPPP/2KR3R b - - 7 12",
+            "eval": "\u2014",
+            "averageLichessElo": 1961,
+            "link": "https://lichess.org/game/1nCYT0f6/black#24"
+        },
+        {
+            "id": null,
+            "fen": "r4rk1/pb3p1p/1p2p1p1/2qp1P2/6P1/1P1BP2P/PBPK2Q1/5R2 b - - 0 22",
+            "eval": "\u2014",
+            "averageLichessElo": 1820,
+            "link": "https://lichess.org/game/bBK74wgd/black#44"
+        },
+        {
+            "id": null,
+            "fen": "3r2k1/6pp/pq2pp2/8/Pp2Nn2/5P2/1QP4P/R4KR1 b - - 1 35",
+            "eval": "\u2014",
+            "averageLichessElo": 2550,
+            "link": "https://lichess.org/game/ZFz03vea#69"
+        },
+        {
+            "id": null,
+            "fen": "2r1kr2/2q2p1R/3p4/p2BbPQ1/1p2P2P/3p4/PPPR1P2/1K6 w - - 0 26",
+            "eval": "\u2014",
+            "averageLichessElo": 2550,
+            "link": "https://lichess.org/game/5zQFbadx#51"
+        },
+        {
+            "id": null,
+            "fen": "2kr2nr/1bp2p2/2q1p2p/Q1B3p1/4P1n1/1B6/PPP3PP/R4RK1 w - - 5 20",
+            "eval": "\u2014",
+            "averageLichessElo": 2399,
+            "link": "https://lichess.org/game/VW9PxsVQ/black#38"
+        },
+        {
+            "id": null,
+            "fen": "4r1k1/p5pp/2Q2pb1/3p4/3q1b2/P1N4P/Br4P1/2R2R1K w - - 0 29",
+            "eval": "\u2014",
+            "averageLichessElo": 2403,
+            "link": "https://lichess.org/game/K1w917Xy/black#56"
+        },
+        {
+            "id": null,
+            "fen": "4r3/ppp4k/2b5/2P2p1q/2B2bp1/2B4P/P1P3PN/R2Q3K w - - 2 30",
+            "eval": "\u2014",
+            "averageLichessElo": 2143,
+            "link": "https://lichess.org/game/yAJSNmGi#59"
+        },
+        {
+            "id": null,
+            "fen": "2kr4/ppp2ppp/8/1N1P3q/QPP1rBn1/8/P5PP/R4R1K b - - 2 18",
+            "eval": "\u2014",
+            "averageLichessElo": 2550,
+            "link": "https://lichess.org/game/0jqga0FJ#35"
+        },
+        {
+            "id": null,
+            "fen": "r1bqk2r/ppp2ppp/2np4/2b3B1/4n3/1NN5/PPP2PPP/R2QKB1R w KQkq - 0 8",
+            "eval": "\u2014",
+            "averageLichessElo": 2550,
+            "link": "https://lichess.org/game/alSuOmEu#15"
+        }
     ]
 ]

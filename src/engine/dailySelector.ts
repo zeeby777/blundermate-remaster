@@ -220,11 +220,11 @@ function mulberry32(seed: number): () => number {
 }
 
 const DAILY_SCORE_BANDS: ReadonlyArray<readonly [number, number]> = [
-  [5, 34],   // Round 1: Easy
-  [30, 52],  // Round 2: Easy-Medium
-  [48, 67],  // Round 3: Medium
-  [64, 81],  // Round 4: Hard
-  [78, 99],  // Round 5: Hard-Diabolical
+  [5, 34],    // Round 1: Easy
+  [35, 61],   // Round 2: Medium
+  [62, 81],   // Round 3: Hard
+  [82, 103],  // Round 4: Very Hard
+  [104, 125], // Round 5: Diabolical
 ];
 
 export function allocateDailyMaxElo(chosen: Puzzle[]): number[] {
@@ -290,8 +290,10 @@ export function getTimeAttackBonus(tier: DifficultyTier): number {
       return 6;
     case "Hard":
       return 8;
-    case "Diabolical":
+    case "Very Hard":
       return 10;
+    case "Diabolical":
+      return 12;
   }
 }
 
@@ -313,10 +315,10 @@ export function pickTimeAttackPuzzle(
     maxScore = 84;
   } else if (solvedCount < 16) {
     minScore = 58;
-    maxScore = 95;
+    maxScore = 103;
   } else {
-    minScore = 68;
-    maxScore = 99;
+    minScore = 72;
+    maxScore = 125;
   }
 
   let pool = puzzles.filter(

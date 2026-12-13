@@ -1,4 +1,4 @@
-export type DifficultyTier = "Easy" | "Medium" | "Hard" | "Diabolical";
+export type DifficultyTier = "Easy" | "Medium" | "Hard" | "Very Hard" | "Diabolical";
 
 export type SpeedTier = "INSTANT" | "SHARP" | "CLEAN" | "STEADY" | "FOUND";
 
