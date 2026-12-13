@@ -9,7 +9,8 @@ const TIER_COLORS: Record<DifficultyTier, string> = {
   Easy: "text-[#82B88C]",
   Medium: "text-[#DFB056]",
   Hard: "text-[#E08253]",
-  Diabolical: "text-[#D94A3D]",
+  "Very Hard": "text-[#D94A3D]",
+  Diabolical: "text-[#C084FC]",
 };
 
 export function DifficultyBadge({ tier, rating }: DifficultyBadgeProps) {

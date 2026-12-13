@@ -58,8 +58,7 @@ export function NamePromptModal({
           </button>
           <button
             type="submit"
-            disabled={!value.trim()}
-            className="rounded bg-[#6D914E] hover:bg-[#7AA058] disabled:opacity-45 disabled:hover:bg-[#6D914E] text-white font-semibold py-2 px-3 text-xs sm:text-sm transition cursor-pointer disabled:cursor-not-allowed"
+            className="rounded bg-[#6D914E] hover:bg-[#7AA058] text-white font-semibold py-2 px-3 text-xs sm:text-sm transition cursor-pointer"
           >
             Save
           </button>

@@ -74,7 +74,13 @@ def classify_and_score_move(
         discovered = (opp.to_square not in checkers) or (len(checkers) > 1)
         dist = chess.square_distance(opp.from_square, opp.to_square)
 
-        if piece_type == chess.KING:
+        if board.is_en_passant(move):
+            mech = "En Passant Blunder"
+            base = 64
+        elif board.is_castling(move):
+            mech = "Castling Blunder"
+            base = 56
+        elif piece_type == chess.KING:
             mech = "King Walk"
             base = 12
         else:
@@ -123,6 +129,13 @@ def classify_and_score_move(
         disguise = 0
         if gives_check:
             disguise += 14
+            if piece_type != chess.KING and mech not in (
+                "En Passant Blunder",
+                "Castling Blunder",
+                "Unpinned Mater",
+                "Blocked Defender",
+            ):
+                mech = "Backfire Check"
         if is_capture:
             disguise += 4
         if piece_type == chess.PAWN and our_king is not None and chess.square_distance(move.to_square, our_king) > 2:
@@ -202,7 +215,7 @@ def analyze_puzzle(raw: dict) -> dict | None:
         + (elo - 1650) * 0.008
     )
 
-    score = max(5, min(99, round((raw_score + 8) * 1.08)))
+    score = max(5, min(125, round((raw_score + 8) * 1.08)))
     rating = round(750 + score * 14.5)
 
     if score < 35:
@@ -211,6 +224,8 @@ def analyze_puzzle(raw: dict) -> dict | None:
         tier = "Medium"
     elif score < 82:
         tier = "Hard"
+    elif score < 104:
+        tier = "Very Hard"
     else:
         tier = "Diabolical"
 
@@ -248,7 +263,7 @@ def main() -> None:
     # Sort deterministically by difficultyScore then id
     cleaned.sort(key=lambda x: (x["difficultyScore"], x["id"]))
 
-    out_path = root / "src" / "data" / "puzzles.json"
+    out_path = root / "server" / "data" / "puzzles.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8") as f:
         json.dump(cleaned, f, separators=(",", ":"))
