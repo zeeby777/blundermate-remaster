@@ -197,6 +197,7 @@ function BlundermateArena({
     Boolean(currentDailyResult);
   const showDailyCompleteOverlay =
     game.mode === "daily" &&
+    game.dailyPhase === "round_end" &&
     game.dailyCompleted &&
     !showSolvedOverlay &&
     !completedBoardInspected;
@@ -213,24 +214,27 @@ function BlundermateArena({
   );
   const dailyEloTitle = getDailyEloTitle(dailyTotalElo);
 
+  const dailyResultVisible =
+    game.mode === "daily" &&
+    (game.dailyPhase === "round_end" || game.dailyPhase === "animating") &&
+    Boolean(currentDailyResult);
+
   const liveDailyScore = calculateDailyRoundElo(
-    game.dailyPhase === "round_end" && currentDailyResult
+    dailyResultVisible && currentDailyResult
       ? currentDailyResult.timeUsedSec
       : game.clockSec,
     currentDailyRound.maxElo
   );
   const liveDailyNetElo =
-    game.dailyPhase === "round_end" && currentDailyResult
+    dailyResultVisible && currentDailyResult
       ? currentDailyResult.elo
       : liveDailyScore.elo + game.dailyWrongAttempts * DAILY_WRONG_PENALTY_ELO;
 
   const isRoundSkipped =
-    game.mode === "daily" &&
-    game.dailyPhase === "round_end" &&
-    Boolean(currentDailyResult && !currentDailyResult.solved);
+    dailyResultVisible && Boolean(currentDailyResult && !currentDailyResult.solved);
 
   const dailyClockDisplayed =
-    game.dailyPhase === "round_end" && currentDailyResult
+    dailyResultVisible && currentDailyResult
       ? currentDailyResult.timeUsedSec
       : game.clockSec;
 
