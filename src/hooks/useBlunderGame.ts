@@ -50,7 +50,7 @@ export const TIME_ATTACK_START_SEC = 45;
 export const TA_WRONG_PENALTY_SEC = 6;
 export const TA_SKIP_COST_SEC = 15;
 
-export type DailyPhase = "ready" | "playing" | "round_end";
+export type DailyPhase = "ready" | "playing" | "animating" | "round_end";
 export type TimeAttackPhase = "ready" | "playing" | "animating" | "gameover";
 export type InspectStep = "original" | "blunder" | "mate";
 
@@ -317,7 +317,10 @@ export function useBlunderGame(
   );
 
   const finalizeDailyRound = useCallback(
-    (result: DailyRoundResult) => {
+    (
+      result: DailyRoundResult,
+      options?: { deferPhaseEnd?: boolean; deferSummary?: boolean }
+    ) => {
       setDailyResults((prev) => {
         const next = [...prev];
         next[dailyRoundIdx] = result;
@@ -333,11 +336,15 @@ export function useBlunderGame(
           setDailyCompleted(true);
           setDailyStreak(computeDailyStreak(dateKey));
           setDailyOverlayVisible(false);
-          setDailySummaryOpen(true);
+          if (!options?.deferSummary) {
+            setDailySummaryOpen(true);
+          }
         }
         return next;
       });
-      setDailyPhase("round_end");
+      if (!options?.deferPhaseEnd) {
+        setDailyPhase("round_end");
+      }
       setInspectStep("mate");
       void submitDailyRoundApi({
         dateKey,
@@ -508,6 +515,7 @@ export function useBlunderGame(
   const inspectDailyRound = useCallback(
     (idx: number) => {
       if (!dailyCompleted && !dailyResults[idx]) return;
+      clearAnimTimer();
       clearFlash();
       if (idx !== dailyRoundIdx) {
         setPuzzleNonce((n) => n + 1);
@@ -518,7 +526,7 @@ export function useBlunderGame(
       setInspectStep("mate");
       setFeedback(null);
     },
-    [clearFlash, dailyCompleted, dailyResults, dailyRoundIdx]
+    [clearAnimTimer, clearFlash, dailyCompleted, dailyResults, dailyRoundIdx]
   );
 
   const takeNextTaPuzzle = useCallback(
@@ -862,31 +870,100 @@ export function useBlunderGame(
     if (mode !== "daily" || dailyPhase !== "playing") return;
     clearAnimTimer();
     clearFlash();
-    soundEngine.playWrong();
     const cfg = dailyRounds[dailyRoundIdx];
     const timeUsed = Math.max(0.1, clockSecRef.current);
-    const hintSan = formatUciAsSan(cfg.puzzle.fen, cfg.puzzle.bestHintMove);
-    setFeedback({
-      text: `Skipped (${hintSan}?? was a blunder)`,
-      tone: "neutral",
-    });
-    finalizeDailyRound({
-      puzzleId: cfg.puzzle.id,
-      solved: false,
-      timeUsedSec: Number(timeUsed.toFixed(2)),
-      elo: dailyWrongAttempts * DAILY_WRONG_PENALTY_ELO,
-      maxElo: cfg.maxElo,
-      tier: "FOUND",
-      wrongAttempts: dailyWrongAttempts,
-    });
-    if (dailyRoundIdx < 4) {
-      setDailyOverlayVisible(true);
-    }
+    const seq = replayUciSequence(
+      cfg.puzzle.fen,
+      cfg.puzzle.bestHintMove,
+      cfg.puzzle.bestHintMate
+    );
+    const hintSan =
+      seq?.playerSan ?? formatUciAsSan(cfg.puzzle.fen, cfg.puzzle.bestHintMove);
+    const mateSan = seq?.mateSan ?? cfg.puzzle.bestHintMate;
+
+    setDailyPhase("animating");
+    finalizeDailyRound(
+      {
+        puzzleId: cfg.puzzle.id,
+        solved: false,
+        timeUsedSec: Number(timeUsed.toFixed(2)),
+        elo: dailyWrongAttempts * DAILY_WRONG_PENALTY_ELO,
+        maxElo: cfg.maxElo,
+        tier: "FOUND",
+        wrongAttempts: dailyWrongAttempts,
+        playedMoveUci: cfg.puzzle.bestHintMove,
+        playedMoveSan: hintSan,
+        mateMoveUci: cfg.puzzle.bestHintMate,
+        mateMoveSan: mateSan,
+      },
+      { deferPhaseEnd: true, deferSummary: true }
+    );
     trackEvent("daily_skip", {
       mode: "daily",
       dateKey,
       meta: { roundIndex: dailyRoundIdx },
     });
+
+    if (!seq) {
+      soundEngine.playWrong();
+      setFeedback({
+        text: `Skipped (${hintSan}?? was a blunder)`,
+        tone: "neutral",
+      });
+      setDailyPhase("round_end");
+      if (dailyRoundIdx < 4) {
+        setDailyOverlayVisible(true);
+      } else {
+        setDailySummaryOpen(true);
+      }
+      return;
+    }
+
+    soundEngine.playMove();
+    setFeedback({
+      text: `Skipped: ${hintSan}??`,
+      tone: "neutral",
+    });
+    setBoardView({
+      fen: seq.afterPlayerFen,
+      arrows: [
+        { from: seq.playerFrom, to: seq.playerTo, color: HINT_ARROW_COLOR },
+      ],
+      highlights: {
+        [seq.playerFrom]: MOVE_FROM_HIGHLIGHT,
+        [seq.playerTo]: MOVE_TO_HIGHLIGHT,
+      },
+    });
+
+    const isLastRound = dailyRoundIdx >= 4;
+    animTimeoutRef.current = window.setTimeout(() => {
+      soundEngine.playCheckmate();
+      setFeedback({
+        text: `Skipped (${hintSan}?? → ${mateSan})`,
+        tone: "neutral",
+      });
+      setBoardView({
+        fen: seq.afterMateFen,
+        arrows: [
+          { from: seq.mateFrom, to: seq.mateTo, color: MATE_ARROW_COLOR },
+        ],
+        highlights: {
+          [seq.mateFrom]: MATE_FROM_HIGHLIGHT,
+          [seq.mateTo]: MATE_SQUARE_HIGHLIGHT,
+        },
+      });
+
+      animTimeoutRef.current = window.setTimeout(() => {
+        animTimeoutRef.current = null;
+        setInspectStep("mate");
+        setDailyPhase("round_end");
+        if (!isLastRound) {
+          setDailyOverlayVisible(true);
+        } else {
+          setDailySummaryOpen(true);
+        }
+      }, 2500);
+    }, 2500);
   }, [
     mode,
     dailyPhase,
@@ -897,6 +974,7 @@ export function useBlunderGame(
     clockSecRef,
     finalizeDailyRound,
     dailyWrongAttempts,
+    dateKey,
   ]);
 
   const skipTimeAttack = useCallback(() => {
