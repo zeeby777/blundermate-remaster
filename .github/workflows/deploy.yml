@@ -28,7 +28,7 @@ jobs:
           mkdir -p ~/.ssh
           echo "$SSH_KEY" > ~/.ssh/oci_key
           chmod 600 ~/.ssh/oci_key
-          ssh-keyscan -H 92.5.75.138 >> ~/.ssh/known_hosts
+          ssh-keyscan -H 92.6.96.215 >> ~/.ssh/known_hosts
 
           tar --exclude='.git' --exclude='.github' --exclude='node_modules' -czf - . | \
-            ssh -i ~/.ssh/oci_key opc@92.5.75.138 "export PATH=/usr/local/bin:\$PATH && mkdir -p ~/app && tar -xzf - -C ~/app && cd ~/app && npm install --omit=dev && (pm2 restart blundermate || pm2 start server/index.mjs --name blundermate --node-args='--no-warnings') && pm2 save"
+            ssh -i ~/.ssh/oci_key opc@92.6.96.215 "export PATH=/usr/local/bin:\$PATH && mkdir -p ~/app && tar -xzf - -C ~/app && cd ~/app && npm install --omit=dev && (pm2 restart blundermate || pm2 start server/index.mjs --name blundermate --node-args='--no-warnings') && pm2 save"
