@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { BarChart3, Check, Copy, Zap } from "lucide-react";
 import type { DailyRoundConfig, DailyRoundResult } from "../types/puzzle";
 import {
+  DAILY_TOTAL_ELO,
+  ELO_TITLES,
   formatElo,
   getDailyEloTitle,
   SPEED_TIER_META,
@@ -29,6 +31,26 @@ interface DailySummaryModalProps {
   onSwitchToTimeAttack: () => void;
   onOpenLeaderboard: () => void;
 }
+
+const BAR_TITLE_SHORT: Record<string, string> = {
+  Sandbagger: "Sandbagger",
+  Matchfixer: "Matchfixer",
+  "Anti-NM": "NM",
+  "Anti-FM": "FM",
+  "Anti-IM": "IM",
+  "Anti-GM": "GM",
+  "Super Anti-GM": "Super GM",
+};
+
+const BAR_TITLES = [...ELO_TITLES]
+  .filter((t) => t.minAbsElo > 0 && t.minAbsElo < 2800)
+  .reverse()
+  .map((t, idx) => ({
+    ...t,
+    shortLabel: BAR_TITLE_SHORT[t.title] ?? t.title,
+    pct: (t.minAbsElo / Math.abs(DAILY_TOTAL_ELO)) * 100,
+    row: idx % 3, // 3 staggered rows so clustered right-side titles never overlap even on narrow mobile
+  }));
 
 const TITLE_CONFETTI = [
   { tx: -128, ty: -46, rot: -165, delay: 0, color: "#E8C547", w: 6, h: 4 },
@@ -120,7 +142,7 @@ export function DailySummaryModal({
     return () => window.cancelAnimationFrame(rafId);
   }, [open, totalElo]);
 
-  const hasEarnedTitle = totalElo <= -1500;
+  const hasEarnedTitle = totalElo <= -900;
 
   useEffect(() => {
     if (!open || !hasEarnedTitle) {
@@ -150,7 +172,7 @@ export function DailySummaryModal({
         : "";
 
     return [
-      `Blundermate #${dailyNumber} · ${formatElo(totalElo)} / -2,800 Elo${
+      `Blundermate #${dailyNumber} · ${formatElo(totalElo)} / ${formatElo(DAILY_TOTAL_ELO)} Elo${
         hasEarnedTitle ? ` (${eloTitle.title})` : ""
       }`,
       tiles,
@@ -177,7 +199,10 @@ export function DailySummaryModal({
 
   const scorePct = Math.max(
     0,
-    Math.min(100, animatedElo < 0 ? (Math.abs(animatedElo) / 2800) * 100 : 0)
+    Math.min(
+      100,
+      animatedElo < 0 ? (Math.abs(animatedElo) / Math.abs(DAILY_TOTAL_ELO)) * 100 : 0
+    )
   );
 
   return (
@@ -191,7 +216,7 @@ export function DailySummaryModal({
                   {formatElo(animatedElo)}
                 </span>
                 <span className="tabular-nums text-sm text-[#787268] ml-1.5">
-                  / -2,800 Elo
+                  / {formatElo(DAILY_TOTAL_ELO)} Elo
                 </span>
               </div>
               <div className="flex items-center gap-2.5 text-right tabular-nums text-xs text-[#9C968B]">
@@ -200,11 +225,71 @@ export function DailySummaryModal({
               </div>
             </div>
 
-            <div className="h-1.5 w-full rounded-full bg-[#2D2A25] overflow-hidden">
+            <div className="pt-1">
               <div
-                className="h-full bg-[#6D914E] transition-[width] duration-75"
-                style={{ width: `${scorePct}%` }}
-              />
+                className="relative h-11 select-none"
+                aria-label="Elo title thresholds"
+              >
+                {BAR_TITLES.map((t) => {
+                  const unlocked =
+                    animatedElo < 0 && Math.abs(animatedElo) >= t.minAbsElo;
+                  const labelTop = t.row === 0 ? 0 : t.row === 1 ? 13 : 26;
+                  const stemTop = labelTop + 10;
+                  const stemHeight = 39 - stemTop;
+                  return (
+                    <div
+                      key={t.title}
+                      className={`absolute inset-y-0 transition-opacity duration-200 ${
+                        unlocked ? "opacity-100" : "opacity-45"
+                      }`}
+                      style={{ left: `${t.pct}%` }}
+                      title={`${t.title} (${formatElo(-t.minAbsElo)} Elo)`}
+                    >
+                      <span
+                        className={`absolute left-0 -translate-x-1/2 text-center whitespace-nowrap text-[9px] font-semibold leading-none ${
+                          unlocked ? "text-[#6D914E]" : "text-[#9C968B]"
+                        }`}
+                        style={{ top: `${labelTop}px` }}
+                      >
+                        {t.shortLabel}
+                      </span>
+                      <span
+                        className={`absolute left-0 -translate-x-1/2 w-px ${
+                          unlocked ? "bg-[#6D914E]" : "bg-[#5E5951]"
+                        }`}
+                        style={{
+                          top: `${stemTop}px`,
+                          height: `${stemHeight}px`,
+                        }}
+                      />
+                      <svg
+                        viewBox="0 0 8 5"
+                        className={`absolute left-0 bottom-0 -translate-x-1/2 w-2 h-[5px] ${
+                          unlocked ? "text-[#6D914E]" : "text-[#5E5951]"
+                        }`}
+                        aria-hidden="true"
+                      >
+                        <polygon points="0,0 8,0 4,5" fill="currentColor" />
+                      </svg>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="relative h-2 w-full rounded-full bg-[#2D2A25] overflow-hidden mt-0.5">
+                <div
+                  className="h-full bg-[#6D914E] transition-[width] duration-75"
+                  style={{ width: `${scorePct}%` }}
+                />
+                {BAR_TITLES.filter((t) => t.pct < 100).map((t) => (
+                  <span
+                    key={t.title}
+                    aria-hidden="true"
+                    className="absolute inset-y-0 w-px bg-[#1B1A16]/75"
+                    style={{ left: `${t.pct}%` }}
+                  />
+                ))}
+              </div>
             </div>
           </div>
 
