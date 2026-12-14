@@ -27,7 +27,7 @@ const ROUND_TIERS = [
   { meta: SPEED_TIER_META.FOUND, label: "Found", cutoff: "> 30s" },
 ];
 
-const DISPLAY_TITLES = ELO_TITLES.filter((t) => t.minAbsElo >= 1500);
+const DISPLAY_TITLES = ELO_TITLES.filter((t) => t.minAbsElo > 0);
 
 export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
   return (

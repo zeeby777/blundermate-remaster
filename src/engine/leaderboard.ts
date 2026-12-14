@@ -232,10 +232,8 @@ function finalizeEloLeaderboard(
     const curve = buildAdaptiveRealCurve(scores, minX, maxX, 36);
     const betterThanPct =
       playerEntry && ranked.length > 1
-        ? Number(
-            (((ranked.length - playerEntry.rank) / (ranked.length - 1)) * 100).toFixed(
-              1
-            )
+        ? Math.round(
+            ((ranked.length - playerEntry.rank) / (ranked.length - 1)) * 100
           )
         : null;
 
@@ -267,10 +265,8 @@ function finalizeEloLeaderboard(
       : -playerEntry.elo
     : 0;
   const betterThanPct = playerEntry
-    ? Number(
-        (
-          normalCdf((playerRawScore - estMeanAbsElo) / estSigmaAbsElo) * 100
-        ).toFixed(1)
+    ? Math.round(
+        normalCdf((playerRawScore - estMeanAbsElo) / estSigmaAbsElo) * 100
       )
     : null;
 
@@ -359,12 +355,12 @@ export function buildDailyOverallLeaderboard(
   currentDeviceId = ""
 ): DailyLeaderboardData {
   const minX = 0;
-  const maxX = 2800;
+  const maxX = 3000;
   const axisLabels = [
     { x: 0, label: "0" },
     { x: 1000, label: "-1,000" },
     { x: 2000, label: "-2,000" },
-    { x: 2800, label: "-2,800" },
+    { x: 3000, label: "-3,000" },
   ];
 
   const completed = playerResults.length === 5 && playerResults.every(Boolean);
@@ -397,7 +393,7 @@ export function buildDailyOverallLeaderboard(
     });
   }
 
-  return finalizeEloLeaderboard(entries, minX, maxX, axisLabels, 1750, 440);
+  return finalizeEloLeaderboard(entries, minX, maxX, axisLabels, 1850, 460);
 }
 
 export function buildTimeAttackLeaderboard(

@@ -5,10 +5,10 @@ import type {
   SpeedTier,
 } from "../types/puzzle";
 
-export const DAILY_TOTAL_ELO = -2800;
+export const DAILY_TOTAL_ELO = -3000;
 export const DAILY_MIN_ELO_PER_GAME = -100;
 export const DAILY_WRONG_PENALTY_ELO = 100;
-export const DAILY_TAPER_END_SEC = 35;
+export const DAILY_TAPER_END_SEC = 43.5;
 export const DAILY_GRACE_SEC = 1.5;
 
 export interface SpeedTierInfo {
@@ -59,28 +59,28 @@ export const ELO_TITLES: ReadonlyArray<EloTitleInfo> = [
   },
   {
     title: "Anti-FM",
-    minAbsElo: 2200,
+    minAbsElo: 2100,
     color: "text-[#7DB4D8]",
     bg: "bg-[#7DB4D8]/12",
     border: "border-[#7DB4D8]/45",
   },
   {
     title: "Anti-NM",
-    minAbsElo: 2100,
+    minAbsElo: 1900,
     color: "text-[#A895D6]",
     bg: "bg-[#A895D6]/12",
     border: "border-[#A895D6]/45",
   },
   {
     title: "Matchfixer",
-    minAbsElo: 1800,
+    minAbsElo: 1500,
     color: "text-[#A895D6]",
     bg: "bg-[#A895D6]/10",
     border: "border-[#A895D6]/35",
   },
   {
     title: "Sandbagger",
-    minAbsElo: 1500,
+    minAbsElo: 900,
     color: "text-[#C8C2B6]",
     bg: "bg-[#C8C2B6]/10",
     border: "border-[#C8C2B6]/30",

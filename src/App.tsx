@@ -581,10 +581,10 @@ function BlundermateArena({
                     <strong className="tabular-nums text-[#ECE8DF]">
                       {formatElo(dailyTotalElo)}
                     </strong>
-                    {" / -2,800 Elo"}
+                    {" / -3,000 Elo"}
                   </span>
                   <span className="tabular-nums text-[11px]">
-                    {game.dailyCompleted && dailyTotalElo <= -1500 ? (
+                    {game.dailyCompleted && dailyTotalElo <= -900 ? (
                       <span className={`font-semibold ${dailyEloTitle.color}`}>
                         {dailyEloTitle.title}
                       </span>

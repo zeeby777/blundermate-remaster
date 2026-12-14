@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { sanitizeNickname } from "../shared/profanity.mjs";
 
 const TIER_THRESHOLDS = [
   [3.5, "INSTANT"],
@@ -42,8 +43,7 @@ function isBetterTaRun(candidate, existing) {
 }
 
 function sanitizeName(raw) {
-  const clean = String(raw ?? "").trim().slice(0, 18);
-  return clean || "Anonymous";
+  return sanitizeNickname(raw, "Anonymous");
 }
 
 export function openBlunderDb(dbPath = "data/blundermate.db") {

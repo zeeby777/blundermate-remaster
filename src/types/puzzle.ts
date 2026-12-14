@@ -29,7 +29,7 @@ export interface Puzzle {
 
 export interface DailyRoundConfig {
   roundIndex: number; // 0..4
-  maxElo: number; // negative; sum across 5 rounds === -2800
+  maxElo: number; // negative; sum across 5 rounds === -3000
   puzzle: Puzzle;
 }
 

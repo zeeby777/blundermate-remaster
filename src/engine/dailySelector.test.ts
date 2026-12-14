@@ -17,7 +17,7 @@ import {
 const puzzles = puzzlesData as Puzzle[];
 
 describe("dailySelector", () => {
-  it("builds a deterministic 5-round daily challenge summing to -2800 Elo", () => {
+  it("builds a deterministic 5-round daily challenge summing to -3000 Elo", () => {
     const dayA1 = buildDailyChallenge(puzzles, "2026-12-11");
     const dayA2 = buildDailyChallenge(puzzles, "2026-12-11");
     const dayB = buildDailyChallenge(puzzles, "2026-12-12");
@@ -46,7 +46,7 @@ describe("dailySelector", () => {
     }
   });
 
-  it("tapers negative Elo to a -100 floor at 23s", () => {
+  it("tapers negative Elo to a -100 floor at 43.5s", () => {
     const maxElo = -650;
     expect(calculateDailyRoundElo(0.5, maxElo)).toEqual({
       elo: maxElo,
@@ -77,11 +77,11 @@ describe("dailySelector", () => {
     expect(getDailyEloTitle(-2720).title).toBe("Super Anti-GM");
     expect(getDailyEloTitle(-2550).title).toBe("Anti-GM");
     expect(getDailyEloTitle(-2350).title).toBe("Anti-IM");
-    expect(getDailyEloTitle(-2210).title).toBe("Anti-FM");
-    expect(getDailyEloTitle(-2120).title).toBe("Anti-NM");
-    expect(getDailyEloTitle(-1850).title).toBe("Matchfixer");
-    expect(getDailyEloTitle(-1600).title).toBe("Sandbagger");
-    expect(getDailyEloTitle(-900).title).toBe("Good Player");
+    expect(getDailyEloTitle(-2120).title).toBe("Anti-FM");
+    expect(getDailyEloTitle(-1950).title).toBe("Anti-NM");
+    expect(getDailyEloTitle(-1600).title).toBe("Matchfixer");
+    expect(getDailyEloTitle(-1000).title).toBe("Sandbagger");
+    expect(getDailyEloTitle(-800).title).toBe("Good Player");
   });
 
   it("computes daily number and time attack bonuses", () => {

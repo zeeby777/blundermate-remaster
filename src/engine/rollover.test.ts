@@ -83,7 +83,7 @@ describe("next-day & multi-day rollover", () => {
     }
   });
 
-  it("generates fresh valid -2800 Elo puzzles across consecutive days", () => {
+  it("generates fresh valid -3000 Elo puzzles across consecutive days", () => {
     const start = new Date(2026, 11, 12);
     let prevIds: string[] = [];
     for (let i = 0; i < 30; i++) {
