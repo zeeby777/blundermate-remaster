@@ -181,6 +181,7 @@ export function DailySummaryModal({
       "",
       rankLine,
       `${totalTime.toFixed(1)}s · ${streak}d streak`,
+      "https://blundermate.zeeby.xyz",
     ]
       .filter(Boolean)
       .join("\n");

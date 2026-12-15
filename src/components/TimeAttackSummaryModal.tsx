@@ -53,6 +53,7 @@ export function TimeAttackSummaryModal({
       hardestSolved
         ? `Hardest: ${hardestSolved.difficultyTier} (${hardestSolved.difficultyRating})`
         : "",
+      "https://blundermate.zeeby.xyz",
     ]
       .filter(Boolean)
       .join("\n");
