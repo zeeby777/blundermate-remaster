@@ -1,34 +1,72 @@
-name: Deploy Blundermate to Oracle Cloud
+name: Deploy Blundermate to Coolify
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blundermate-production
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  verify:
+    name: Test & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
+          cache: 'npm'
 
-      - name: Install & Build Frontend
-        run: |
-          npm ci
-          npm run build
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Deploy over SSH
+      - name: Run tests
+        run: npm test
+
+      - name: Build frontend
+        run: npm run build
+
+  deploy:
+    name: Trigger Coolify Deploy
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Trigger Coolify deployment
         env:
-          SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
         run: |
-          mkdir -p ~/.ssh
-          echo "$SSH_KEY" > ~/.ssh/oci_key
-          chmod 600 ~/.ssh/oci_key
-          ssh-keyscan -H 92.6.96.215 >> ~/.ssh/known_hosts
+          set -euo pipefail
 
-          tar --exclude='.git' --exclude='.github' --exclude='node_modules' -czf - . | \
-            ssh -i ~/.ssh/oci_key opc@92.6.96.215 "export PATH=/usr/local/bin:\$PATH && mkdir -p ~/app && tar -xzf - -C ~/app && cd ~/app && npm install --omit=dev && (pm2 restart blundermate || pm2 start server/index.mjs --name blundermate --node-args='--no-warnings') && pm2 save"
+          if [ -z "${COOLIFY_URL}" ] || [ -z "${COOLIFY_API_TOKEN}" ] || [ -z "${COOLIFY_APP_UUID}" ]; then
+            echo "::error::Missing one or more required secrets: COOLIFY_URL, COOLIFY_API_TOKEN, COOLIFY_APP_UUID"
+            exit 1
+          fi
+
+          BASE_URL="${COOLIFY_URL%/}"
+          case "${BASE_URL}" in
+            https://*) ;;
+            *)
+              echo "::error::COOLIFY_URL must use https://"
+              exit 1
+              ;;
+          esac
+
+          RESPONSE=$(curl -fsS --max-time 30 -X POST \
+            -H "Authorization: Bearer ${COOLIFY_API_TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL}/api/v1/deploy?uuid=${COOLIFY_APP_UUID}&force=false")
+
+          echo "Coolify deployment triggered successfully."
+          echo "${RESPONSE}" | jq -r '.deployments[]? | "Deployment UUID: \(.deployment_uuid) (\(.resource_uuid))"' || true
