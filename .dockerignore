@@ -1,0 +1,13 @@
+node_modules
+.git
+.github
+.env
+.env.*
+dist
+data
+raw_data
+*.db
+*.db-wal
+*.db-shm
+debug.log
+tsconfig.tsbuildinfo
